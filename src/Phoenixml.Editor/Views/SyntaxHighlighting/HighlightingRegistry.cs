@@ -36,7 +36,7 @@ public sealed class HighlightingRegistry
     private static IHighlightingDefinition? SafeGetBuiltin(string name)
     {
         try { return HighlightingManager.Instance.GetDefinition(name); }
-        catch (System.InvalidOperationException) { return null; }
+        catch (InvalidOperationException) { return null; }
     }
 
     private static IHighlightingDefinition? LoadEmbedded(string name)

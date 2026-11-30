@@ -59,7 +59,7 @@ public sealed class LspSession : IAsyncDisposable
     /// <summary>
     /// Raised alongside <see cref="DiagnosticsArrived"/> with the raw LSP payload —
     /// used by callers (e.g. <c>EditorMainWindow</c>) that convert to
-    /// <see cref="Phoenixml.Platform.Abstractions.Editing.IDiagnostic"/> for ProblemsView.
+    /// <see cref="Platform.Abstractions.Editing.IDiagnostic"/> for ProblemsView.
     /// </summary>
     public event EventHandler<LspPublishDiagnosticsParams>? RawDiagnosticsArrived;
 #pragma warning restore CA1003

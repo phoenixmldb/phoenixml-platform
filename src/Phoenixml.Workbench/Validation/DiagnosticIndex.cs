@@ -8,7 +8,7 @@ namespace Phoenixml.Workbench.Validation;
 /// Maps XDM <see cref="NodeId"/> values to the highest <see cref="DiagnosticSeverity"/>
 /// reported for that node by the most recent validation run. Updated via
 /// <see cref="Reset"/> on every <c>DiagnosticsChanged</c> event; consumed by
-/// <see cref="Phoenixml.Platform.Editor.Xml.Tree.XmlTreeNodeProvider"/> to annotate
+/// <see cref="Platform.Editor.Xml.Tree.XmlTreeNodeProvider"/> to annotate
 /// tree rows with inline error glyphs.
 /// </summary>
 public sealed class DiagnosticIndex : IDiagnosticIndex

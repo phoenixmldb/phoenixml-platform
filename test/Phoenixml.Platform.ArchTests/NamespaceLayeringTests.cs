@@ -13,7 +13,7 @@ namespace Phoenixml.Platform.ArchTests;
 public class NamespaceLayeringTests
 {
     private static readonly System.Reflection.Assembly PlatformAssembly =
-        typeof(Phoenixml.Platform.Abstractions.Documents.IDocument).Assembly;
+        typeof(Abstractions.Documents.IDocument).Assembly;
 
     [Fact]
     public void AbstractionsHasNoOutwardDependencies()

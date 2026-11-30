@@ -85,7 +85,7 @@ public sealed partial class NodeListView : UserControl
         var props = e.GetCurrentPoint(this).Properties;
         if (props.IsRightButtonPressed)
         {
-            if (e.Source is not Avalonia.Visual src) return;
+            if (e.Source is not Visual src) return;
             var lbi = src.FindAncestorOfType<ListBoxItem>(includeSelf: true);
             if (lbi?.DataContext is NodeRowViewModel rv) _pendingRightClickRow = rv;
             return;
@@ -95,7 +95,7 @@ public sealed partial class NodeListView : UserControl
         {
             // Track candidate-drag origin. We only start a real drag once the pointer moves
             // beyond DragThreshold so single clicks (selection, chevron, value-cell tap) still work.
-            if (e.Source is not Avalonia.Visual src) return;
+            if (e.Source is not Visual src) return;
             var lbi = src.FindAncestorOfType<ListBoxItem>(includeSelf: true);
             if (lbi?.DataContext is not NodeRowViewModel rv) return;
 
@@ -110,7 +110,7 @@ public sealed partial class NodeListView : UserControl
         }
     }
 
-    private void OnAnyPointerMoved(object? sender, PointerEventArgs e)
+    private void OnAnyPointerMoved(object? sender, PointerPressedEventArgs e)
     {
         if (_pendingDragRow is null || _dragInProgress) return;
         var props = e.GetCurrentPoint(this).Properties;
@@ -141,9 +141,9 @@ public sealed partial class NodeListView : UserControl
         _ = StartDragAsync(dragRow, data, e);
     }
 
-    private async System.Threading.Tasks.Task StartDragAsync(NodeRowViewModel dragRow, DataTransfer data, PointerEventArgs e)
+    private async Task StartDragAsync(NodeRowViewModel dragRow, DataTransfer data, PointerPressedEventArgs e)
     {
-        var ghostPopup = this.FindControl<Avalonia.Controls.Primitives.Popup>("DragGhostPopup");
+        var ghostPopup = this.FindControl<Popup>("DragGhostPopup");
         var ghostText = this.FindControl<TextBlock>("DragGhostText");
         if (ghostPopup is not null && ghostText is not null)
         {
@@ -182,7 +182,7 @@ public sealed partial class NodeListView : UserControl
         // or bottom of the visible viewport. One row per DragOver tick.
         AutoScrollOnDragOver(e);
 
-        if (e.Source is not Avalonia.Visual src)
+        if (e.Source is not Visual src)
         {
             e.DragEffects = DragDropEffects.None;
             return;
@@ -241,7 +241,7 @@ public sealed partial class NodeListView : UserControl
         try
         {
             if (!e.DataTransfer.Contains(NodeIdDataFormat)) return;
-            if (e.Source is not Avalonia.Visual src) return;
+            if (e.Source is not Visual src) return;
             var lbi = src.FindAncestorOfType<ListBoxItem>(includeSelf: true);
             if (lbi?.DataContext is not NodeRowViewModel targetRow) return;
 
@@ -534,7 +534,7 @@ public sealed partial class NodeListView : UserControl
         }, DispatcherPriority.Background);
     }
 
-    private static TextBox? FindFirstVisibleTextBox(Avalonia.Visual root)
+    private static TextBox? FindFirstVisibleTextBox(Visual root)
     {
         foreach (var child in root.GetVisualDescendants())
         {
@@ -599,7 +599,7 @@ public sealed partial class NodeListView : UserControl
     /// row view-model. In normal operation only one of the two TextBoxes is visible at a time,
     /// but the <see cref="NodeRowViewModel.IsValueEditing"/> guard makes the lookup explicit.
     /// </summary>
-    private static TextBox? FindValueColumnTextBox(Avalonia.Visual root)
+    private static TextBox? FindValueColumnTextBox(Visual root)
     {
         foreach (var child in root.GetVisualDescendants())
         {
@@ -727,7 +727,7 @@ public sealed partial class NodeListView : UserControl
     /// by clearing <see cref="ItemsControl.ItemsSource"/> so the AXAML-wired
     /// <c>Click</c> handler fires normally.
     /// </summary>
-    private void RowContextMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
+    private void RowContextMenu_Opening(object? sender, CancelEventArgs e)
     {
         if (sender is not ContextMenu menu) return;
 
@@ -822,7 +822,7 @@ public sealed partial class NodeListView : UserControl
         NodeRenameRequested?.Invoke(row.Node, trimmed);
     }
 
-    private void ValueDisplay_Tapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    private void ValueDisplay_Tapped(object? sender, TappedEventArgs e)
     {
         if (sender is TextBlock tb && tb.Tag is NodeRowViewModel row)
         {

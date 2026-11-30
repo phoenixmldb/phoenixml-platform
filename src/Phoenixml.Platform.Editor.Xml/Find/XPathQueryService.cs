@@ -60,7 +60,7 @@ public static class XPathQueryService
         QueryCompilationResult compile;
         try
         {
-            compile = engine.Compile(xpath);
+            compile = engine.Compile(xpath, options: null, cancellationToken);
         }
         catch (XQueryParseException ex)
         {

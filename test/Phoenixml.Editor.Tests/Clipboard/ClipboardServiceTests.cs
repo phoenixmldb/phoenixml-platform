@@ -31,7 +31,7 @@ public sealed class ClipboardServiceTests
         public Task<string?> GetDataAsync(string format)
         {
             _store.TryGetValue(format, out var value);
-            return Task.FromResult<string?>(value);
+            return Task.FromResult(value);
         }
 
         public Task<string?> GetTextAsync() => Task.FromResult(_plainText);

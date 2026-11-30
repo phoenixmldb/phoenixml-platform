@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Threading;
 using Phoenixml.Workbench.Find;
 
@@ -17,8 +17,9 @@ namespace Phoenixml.Editor.Find;
 /// </summary>
 public sealed partial class XPathQueryBar : UserControl
 {
-    private static readonly IBrush NormalBorder = new SolidColorBrush(Color.Parse("#4A4A4F"));
-    private static readonly IBrush ErrorBorder = new SolidColorBrush(Color.Parse("#D16969"));
+    private const string BorderKey = "Phoenixml.Color.Border";
+    private const string SecondaryContentKey = "Phoenixml.Color.Content.Secondary";
+    private const string ErrorKey = "Phoenixml.Color.Error";
 
     /// <summary>Initializes a new <see cref="XPathQueryBar"/>.</summary>
     public XPathQueryBar() => InitializeComponent();
@@ -253,13 +254,11 @@ public sealed partial class XPathQueryBar : UserControl
         if (error is not null)
         {
             counter.Text = error;
-            counter.Foreground = ErrorBorder;
-            queryBox.BorderBrush = ErrorBorder;
+            BindStateColors(counter, queryBox, ErrorKey, ErrorKey);
             return;
         }
 
-        counter.Foreground = new SolidColorBrush(Color.Parse("#9D9D9D"));
-        queryBox.BorderBrush = NormalBorder;
+        BindStateColors(counter, queryBox, SecondaryContentKey, BorderKey);
         counter.Text = (active, total) switch
         {
             (_, 0) => "no matches",
@@ -284,8 +283,16 @@ public sealed partial class XPathQueryBar : UserControl
         var queryBox = this.FindControl<TextBox>("QueryBox")!;
         var counter = this.FindControl<TextBlock>("CounterText")!;
         queryBox.Text = string.Empty;
-        queryBox.BorderBrush = NormalBorder;
         counter.Text = string.Empty;
-        counter.Foreground = new SolidColorBrush(Color.Parse("#9D9D9D"));
+        BindStateColors(counter, queryBox, SecondaryContentKey, BorderKey);
+    }
+
+    // Live resource bindings, so the current state follows theme changes. Each Bind call
+    // disposes the property's previous local-value binding, so bindings do not accumulate.
+    private static void BindStateColors(
+        TextBlock counter, TextBox queryBox, string counterKey, string borderKey)
+    {
+        counter.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension(counterKey));
+        queryBox.Bind(TextBox.BorderBrushProperty, new DynamicResourceExtension(borderKey));
     }
 }

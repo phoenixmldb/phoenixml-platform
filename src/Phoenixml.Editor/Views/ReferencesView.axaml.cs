@@ -40,5 +40,6 @@ public sealed partial class ReferencesView : UserControl
             .ToArray();
     }
 
-    private sealed record ReferenceItem(string Label, LspLocation Location);
 }
+
+internal sealed record ReferenceItem(string Label, LspLocation Location);

@@ -4,7 +4,7 @@ namespace Phoenixml.Editor;
 
 internal static class Program
 {
-    [System.STAThread]
+    [STAThread]
     public static void Main(string[] args) =>
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
 

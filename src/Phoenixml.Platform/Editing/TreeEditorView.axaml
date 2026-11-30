@@ -10,7 +10,7 @@
         <TreeView.Styles>
             <!-- Bind TreeViewItem.IsExpanded to the view-model's IsExpanded so we can
                  auto-expand the root level (and persist user expansion state across refreshes). -->
-            <Style Selector="TreeViewItem">
+            <Style Selector="TreeViewItem" x:DataType="local:TreeNodeViewModel">
                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
             </Style>
         </TreeView.Styles>

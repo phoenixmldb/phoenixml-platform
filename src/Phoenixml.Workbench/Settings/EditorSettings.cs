@@ -3,7 +3,7 @@ namespace Phoenixml.Workbench.Settings;
 /// <summary>
 /// Persisted editor preferences. Serialised to and from
 /// <c>~/.config/phoenixml/Phoenixml.Editor/settings.json</c> (Linux) or the
-/// equivalent platform path via <see cref="Phoenixml.Platform.Hosting.SettingsService"/>.
+/// equivalent platform path via <see cref="Platform.Hosting.SettingsService"/>.
 /// </summary>
 public sealed class EditorSettings
 {

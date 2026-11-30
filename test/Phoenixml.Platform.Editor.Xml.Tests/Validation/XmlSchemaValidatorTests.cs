@@ -33,7 +33,7 @@ public class XmlSchemaValidatorTests
     private const string InvalidXml = "<order><id>ORD-001</id><extra>nope</extra></order>";
 
     private static async Task<(string XsdPath, string XmlPath)> WriteFixtures(
-        string dir, string xml, System.Threading.CancellationToken ct)
+        string dir, string xml, CancellationToken ct)
     {
         var xsdPath = Path.Combine(dir, "order.xsd");
         var xmlPath = Path.Combine(dir, "order.xml");

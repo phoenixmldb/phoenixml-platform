@@ -189,7 +189,7 @@ public sealed partial class TextEditorView : UserControl
 
 #pragma warning disable CA1003
     /// <summary>Raised when the user invokes Find References (Shift+F12).</summary>
-    public event EventHandler<Lsp.LspLocation[]>? ReferencesRequested;
+    public event EventHandler<LspLocation[]>? ReferencesRequested;
 #pragma warning restore CA1003
 
     private async Task ShowSignatureHelpAsync()
@@ -267,7 +267,7 @@ public sealed partial class TextEditorView : UserControl
             var caret = editor.TextArea.Caret;
             var textView = editor.TextArea.TextView;
             var visual = textView.GetVisualPosition(
-                new AvaloniaEdit.TextViewPosition(caret.Line, caret.Column),
+                new TextViewPosition(caret.Line, caret.Column),
                 AvaloniaEdit.Rendering.VisualYPosition.LineBottom);
             var docPoint = visual - textView.ScrollOffset;
             popup.PlacementRect = new Avalonia.Rect(docPoint.X, docPoint.Y, 1, 1);

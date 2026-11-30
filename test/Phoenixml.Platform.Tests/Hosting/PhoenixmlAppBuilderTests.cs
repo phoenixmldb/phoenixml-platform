@@ -34,7 +34,7 @@ public class PhoenixmlAppBuilderTests
     public void ServicesPropertyAllowsAdditionalRegistrations()
     {
         var builder = PhoenixmlAppBuilder.Create($"test-{Guid.NewGuid():N}", []);
-        builder.Services.AddSingleton<string>("hello-service");
+        builder.Services.AddSingleton("hello-service");
         var host = builder.Build();
 
         var value = host.Services.GetService<string>();

@@ -22,7 +22,7 @@ public class ProblemsViewTests
     public void SetDiagnosticsAcceptsEmptyList()
     {
         // Empty list must not throw and yields zero rows.
-        var view = new Phoenixml.Platform.Editing.ProblemsView();
+        var view = new Platform.Editing.ProblemsView();
         view.SetDiagnostics(Array.Empty<IDiagnostic>());
         // No exception = pass.
     }
@@ -30,7 +30,7 @@ public class ProblemsViewTests
     [Fact]
     public void SetDiagnosticsAcceptsMixedSeverities()
     {
-        var view = new Phoenixml.Platform.Editing.ProblemsView();
+        var view = new Platform.Editing.ProblemsView();
         var diagnostics = new IDiagnostic[]
         {
             new SimpleDiagnostic(DiagnosticSeverity.Info,    "An info message"),
@@ -43,7 +43,7 @@ public class ProblemsViewTests
     [Fact]
     public void SetDiagnosticsNullThrows()
     {
-        var view = new Phoenixml.Platform.Editing.ProblemsView();
+        var view = new Platform.Editing.ProblemsView();
         Assert.Throws<ArgumentNullException>(() => view.SetDiagnostics(null!));
     }
 }

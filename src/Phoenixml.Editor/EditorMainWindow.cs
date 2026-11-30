@@ -53,8 +53,8 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     private readonly Views.ReferencesView _referencesView = new();
     private ContentControl _centralPane = null!;
     private readonly Lsp.LspServerRegistry _lspRegistry = new(AppContext.BaseDirectory);
-    private readonly Dictionary<ViewModels.DocumentTab, Lsp.LspSession> _lspSessions = new();
-    private readonly Dictionary<ViewModels.DocumentTab, int> _lspRestartAttempts = new();
+    private readonly Dictionary<DocumentTab, Lsp.LspSession> _lspSessions = new();
+    private readonly Dictionary<DocumentTab, int> _lspRestartAttempts = new();
     private ProblemsView? _problemsView;
     private readonly EditorValidationService _validation;
     private readonly DiagnosticIndex _diagIndex = new();
@@ -103,20 +103,20 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// Workbench-facing file dialog port. Workbench file commands (Open / Save / SaveAs)
     /// drive their UI through this so they stay free of Avalonia references.
     /// </summary>
-    internal Phoenixml.Workbench.IO.IFileDialog FileDialog { get; private set; } = null!;
+    internal Workbench.IO.IFileDialog FileDialog { get; private set; } = null!;
 
     /// <summary>
     /// Workbench-facing shell host port. ExitCommand and any future quit-flow uses this
     /// to request the shell close itself.
     /// </summary>
-    internal Phoenixml.Workbench.Shell.IShellHost ShellHost { get; private set; } = null!;
+    internal Workbench.Shell.IShellHost ShellHost { get; private set; } = null!;
 
     /// <summary>Initializes a new <see cref="EditorMainWindow"/>.</summary>
     public EditorMainWindow()
     {
         _window = new MainWindow();
-        FileDialog = new Phoenixml.Editor.IO.AvaloniaFileDialog(() => TopLevel.GetTopLevel(_window));
-        ShellHost = new Phoenixml.Editor.Shell.AvaloniaShellHost(_window);
+        FileDialog = new IO.AvaloniaFileDialog(() => TopLevel.GetTopLevel(_window));
+        ShellHost = new Shell.AvaloniaShellHost(_window);
 
         // Start loading persisted settings in the background. The Recent Files menu
         // subscribes to Settings.Changed and will rebuild once the load completes.
@@ -420,9 +420,9 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             ItemsSource = new[] { FileMenu.Build(this), EditMenu.Build(this) },
         };
         DockPanel.SetDock(menu, Dock.Top);
-        var toolbar = new Phoenixml.Editor.Toolbar.EditorToolbar(this);
+        var toolbar = new Toolbar.EditorToolbar(this);
         DockPanel.SetDock(toolbar, Dock.Top);
-        var addressBar = new Phoenixml.Editor.Toolbar.EditorAddressBar(this);
+        var addressBar = new Toolbar.EditorAddressBar(this);
         DockPanel.SetDock(addressBar, Dock.Top);
         // Build the inner Grid: Col 0 = explorer, Col 1 = 4-dip splitter, Col 2 = node list.
         // The initial explorer width is read from the default settings value (250 dip).
@@ -435,7 +435,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         innerGrid.ColumnDefinitions.Add(new ColumnDefinition(4, GridUnitType.Pixel));
         innerGrid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
 
-        Explorer = new Phoenixml.Editor.Explorer.EditorExplorer(this);
+        Explorer = new Explorer.EditorExplorer(this);
         Explorer.ApplySchemaRequested += xsdPath =>
         {
             if (_state.ActiveDocument is not XmlDocument doc) return;
@@ -608,7 +608,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             Command = new RelayCommand(() =>
             {
                 // Plan 27 #7: text docs route to AvaloniaEdit's internal undo stack.
-                if (_state.ActiveDocument is Phoenixml.Platform.Editor.Text.TextDocument)
+                if (_state.ActiveDocument is Platform.Editor.Text.TextDocument)
                     _textEditor.Undo();
                 else
                     UndoCommand.Execute(_state);
@@ -619,7 +619,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             Gesture = new KeyGesture(Key.Y, KeyModifiers.Control),
             Command = new RelayCommand(() =>
             {
-                if (_state.ActiveDocument is Phoenixml.Platform.Editor.Text.TextDocument)
+                if (_state.ActiveDocument is Platform.Editor.Text.TextDocument)
                     _textEditor.Redo();
                 else
                     RedoCommand.Execute(_state);
@@ -702,7 +702,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
                     {
                         if (t.Document.Source is null) continue;  // never-saved — skip for v0.6
                         try { await t.Document.SaveAsync(CancellationToken.None); }
-                        catch (System.IO.IOException) { /* save failed — continue silently for v0.6 */ }
+                        catch (IOException) { /* save failed — continue silently for v0.6 */ }
                         catch (UnauthorizedAccessException) { }
                     }
                     // Re-trigger close. Dirty docs that were saved are now clean; the second
@@ -722,7 +722,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
                                     .LoadAsync(src.LocalPath, CancellationToken.None);
                                 _state.ReplaceDocument(xdoc, fresh);
                             }
-                            catch (System.IO.IOException) { t.Document.MarkClean(); }
+                            catch (IOException) { t.Document.MarkClean(); }
                             catch (System.Xml.XmlException) { t.Document.MarkClean(); }
                             catch (UnauthorizedAccessException) { t.Document.MarkClean(); }
                         }
@@ -761,7 +761,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         // Plan 26 #8: per-tab LSP sessions for text documents.
         _state.TabAdded += (_, tab) =>
         {
-            if (tab.Document is Phoenixml.Platform.Editor.Text.TextDocument text)
+            if (tab.Document is Platform.Editor.Text.TextDocument text)
                 _ = StartLspSessionAsync(tab, text);
         };
         _state.TabClosed += (_, tab) =>
@@ -771,7 +771,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         };
     }
 
-    private async Task StartLspSessionAsync(ViewModels.DocumentTab tab, Phoenixml.Platform.Editor.Text.TextDocument doc)
+    private async Task StartLspSessionAsync(DocumentTab tab, Platform.Editor.Text.TextDocument doc)
     {
         var path = _lspRegistry.PathFor(doc.Kind);
         if (path is null || !System.IO.File.Exists(path))
@@ -876,7 +876,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// XML docs get <see cref="NodeListView"/>; text docs get <c>TextEditorView</c>;
     /// XML-only UI (find bar, XPath bar, breadcrumb) is visibility-gated.
     /// </summary>
-    private void SwapCentralPane(object? sender, Phoenixml.Platform.Documents.Document? doc)
+    private void SwapCentralPane(object? sender, Platform.Documents.Document? doc)
     {
         switch (doc)
         {
@@ -887,7 +887,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
                 _referencesView.IsVisible = false;
                 // find/xpath bars retain their own toggled visibility state
                 break;
-            case Phoenixml.Platform.Editor.Text.TextDocument text:
+            case Platform.Editor.Text.TextDocument text:
                 _centralPane.Content = _textEditor;
                 // Hand the matching tab's LSP session to the view so popups can call it.
                 Lsp.LspSession? session = null;
@@ -926,7 +926,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         try
         {
             var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
-            Phoenixml.Platform.Documents.Document doc;
+            Platform.Documents.Document doc;
             if (ext is ".xq" or ".xqy" or ".xquery" or ".xqm" or ".xsl" or ".xslt")
             {
                 doc = await Phoenixml.Platform.Editor.Text.TextDocument
@@ -940,7 +940,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             _state.OpenDocument(doc);
             Settings.RecordRecentFile(path);
         }
-        catch (System.IO.IOException) { /* file gone or locked — silent skip */ }
+        catch (IOException) { /* file gone or locked — silent skip */ }
         catch (UnauthorizedAccessException) { /* permission — silent skip */ }
         catch (System.Xml.XmlException) { /* malformed XML — silent skip */ }
     }
@@ -1024,7 +1024,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             NotifyAction($"Compare failed: {ex.Message}");
             return;
         }
-        catch (System.IO.IOException ex)
+        catch (IOException ex)
         {
             NotifyAction($"Compare failed: {ex.Message}");
             return;
@@ -1045,17 +1045,17 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
 
     /// <summary>The left-column file explorer. Surface for the address bar (paste a folder path)
     /// and other consumers that want to retarget the explorer's root.</summary>
-    internal Phoenixml.Editor.Explorer.EditorExplorer Explorer { get; private set; } = null!;
+    internal Explorer.EditorExplorer Explorer { get; private set; } = null!;
 
     /// <summary>
     /// The validation service for the active document.
     /// Exposed so menu commands can request an immediate re-validation pass via
-    /// <see cref="Validation.EditorValidationService.Revalidate"/> after schema changes
+    /// <see cref="EditorValidationService.Revalidate"/> after schema changes
     /// that don't mutate the document content.
     /// </summary>
     internal EditorValidationService Validation => _validation;
 
-    private void OnActiveDocumentChanged(object? sender, Phoenixml.Platform.Documents.Document? doc)
+    private void OnActiveDocumentChanged(object? sender, Platform.Documents.Document? doc)
     {
         // Unsubscribe from any previously active document.
         if (_subscribedDocument is not null)
@@ -1112,7 +1112,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// <see cref="BreadcrumbSegment.Payload"/> is the ancestor's NodeId as a string so
     /// the click handler can call <c>NodeListView.EnsureVisibleAndSelect</c> directly.
     /// </remarks>
-    private void OnNodeListSelectionChanged(Phoenixml.Platform.Abstractions.Editing.ITreeNode node)
+    private void OnNodeListSelectionChanged(ITreeNode node)
     {
         if (_state.ActiveDocument is not XmlDocument doc)
         {
@@ -1208,7 +1208,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// </remarks>
     private static bool IsSimpleTypedElement(
         XmlDocument doc,
-        PhoenixmlDb.Core.NodeId elementId,
+        NodeId elementId,
         XmlSchemaSet schemas)
     {
         if (SchemaElementResolver.Resolve(doc, elementId, schemas) is not XmlSchemaElement schemaElement)
@@ -1252,7 +1252,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         var docElementId = doc.Root.DocumentElement;
         if (docElementId is null) return null;
 
-        var queue = new Queue<PhoenixmlDb.Core.NodeId>();
+        var queue = new Queue<NodeId>();
         queue.Enqueue(docElementId.Value);
 
         while (queue.Count > 0)

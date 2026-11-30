@@ -18,7 +18,7 @@ public class XmlTreeNodeProviderTests
         "<root id=\"1\"><child attr=\"hello\">text content</child></root>";
 
     // Helper — not a test method, so ConfigureAwait(false) is appropriate here
-    private static async Task<XmlDocument> LoadDocFromXml(string xml, System.Threading.CancellationToken ct)
+    private static async Task<XmlDocument> LoadDocFromXml(string xml, CancellationToken ct)
     {
         var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(dir);

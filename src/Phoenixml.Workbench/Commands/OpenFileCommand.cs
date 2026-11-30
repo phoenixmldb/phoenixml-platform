@@ -42,7 +42,7 @@ public static class OpenFileCommand
 #pragma warning disable CA1308
         var ext = Path.GetExtension(path).ToLowerInvariant();
 #pragma warning restore CA1308
-        Phoenixml.Platform.Documents.Document doc;
+        Platform.Documents.Document doc;
         if (ext is ".xq" or ".xqy" or ".xquery" or ".xqm" or ".xsl" or ".xslt")
         {
             doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);

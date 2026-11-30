@@ -14,12 +14,12 @@ namespace Phoenixml.Editor.Validation;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Subscribes to the active document's <see cref="Phoenixml.Platform.Documents.Document.Changed"/> event,
+/// Subscribes to the active document's <see cref="Platform.Documents.Document.Changed"/> event,
 /// debounces rapid changes with a 500ms window, then runs
 /// <see cref="XmlSchemaValidator.Validate"/> synchronously on the caller's thread.
 /// </para>
 /// <para>
-/// <b>Threading:</b> <see cref="XmlDocument"/>._byId is a plain <see cref="System.Collections.Generic.Dictionary{TKey, TValue}"/>
+/// <b>Threading:</b> <see cref="XmlDocument"/>._byId is a plain <see cref="Dictionary{TKey, TValue}"/>
 /// with no synchronization. Running validation on a <c>Task.Run</c> worker while the UI thread
 /// may be mutating <c>_byId</c> (via undo/redo commands) would race. Validation is therefore
 /// run synchronously after the debounce delay, on whatever thread resumes from
@@ -75,7 +75,7 @@ internal sealed class EditorValidationService : IDisposable
 
     /// <summary>
     /// Triggers an immediate validation pass without waiting for the next
-    /// <see cref="Phoenixml.Platform.Documents.Document.Changed"/> event.
+    /// <see cref="Platform.Documents.Document.Changed"/> event.
     /// Useful after a schema-override change where the document content is unchanged
     /// but the schema selection has changed and the diagnostics must be refreshed.
     /// </summary>

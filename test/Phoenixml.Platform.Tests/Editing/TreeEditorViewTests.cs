@@ -45,7 +45,7 @@ public class TreeEditorViewTests
     [Fact]
     public void SetProviderNullClearsProvider()
     {
-        var view = new Phoenixml.Platform.Editing.TreeEditorView();
+        var view = new Platform.Editing.TreeEditorView();
         var provider = new StubProvider([new StubNode("a", "A")]);
         view.SetProvider(provider);
         view.SetProvider(null);
@@ -55,7 +55,7 @@ public class TreeEditorViewTests
     [Fact]
     public void SetProviderStoresProvider()
     {
-        var view = new Phoenixml.Platform.Editing.TreeEditorView();
+        var view = new Platform.Editing.TreeEditorView();
         var provider = new StubProvider([new StubNode("a", "A")]);
         view.SetProvider(provider);
         Assert.Same(provider, view.Provider);
@@ -65,7 +65,7 @@ public class TreeEditorViewTests
     public void SetProviderDoesNotThrow()
     {
         // Smoke test: wire up a non-null provider without error.
-        var view = new Phoenixml.Platform.Editing.TreeEditorView();
+        var view = new Platform.Editing.TreeEditorView();
         var provider = new StubProvider(
             [new StubNode("root", "Root", hasChildren: true)],
             new Dictionary<string, IReadOnlyList<ITreeNode>>
@@ -78,7 +78,7 @@ public class TreeEditorViewTests
     [Fact]
     public void ProviderChangedEventDoesNotThrow()
     {
-        var view = new Phoenixml.Platform.Editing.TreeEditorView();
+        var view = new Platform.Editing.TreeEditorView();
         var provider = new StubProvider([new StubNode("a", "A")]);
         view.SetProvider(provider);
         provider.RaiseChanged(); // must not throw
@@ -87,7 +87,7 @@ public class TreeEditorViewTests
     [Fact]
     public void SetProviderNullFromTheStartDoesNotThrow()
     {
-        var view = new Phoenixml.Platform.Editing.TreeEditorView();
+        var view = new Platform.Editing.TreeEditorView();
         view.SetProvider(null);
         Assert.Null(view.Provider);
     }
@@ -95,7 +95,7 @@ public class TreeEditorViewTests
     [Fact]
     public void InitialSelectedNodeIsNull()
     {
-        var view = new Phoenixml.Platform.Editing.TreeEditorView();
+        var view = new Platform.Editing.TreeEditorView();
         Assert.Null(view.SelectedNode);
     }
 }

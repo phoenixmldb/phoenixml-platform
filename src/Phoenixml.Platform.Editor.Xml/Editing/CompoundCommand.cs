@@ -6,7 +6,7 @@ using PlatformEditorCommand = Phoenixml.Platform.Abstractions.Documents.IEditorC
 namespace Phoenixml.Platform.Editor.Xml.Editing;
 
 /// <summary>
-/// Wraps an ordered list of <see cref="IEditorCommand"/> instances and presents them as a single,
+/// Wraps an ordered list of <see cref="PlatformEditorCommand"/> instances and presents them as a single,
 /// atomic undo/redo step. <see cref="Apply"/> runs children in forward order;
 /// <see cref="Revert"/> runs them in reverse order.
 /// </summary>

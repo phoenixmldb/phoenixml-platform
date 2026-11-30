@@ -185,7 +185,7 @@ internal sealed class EditorExplorer : DockPanel
 
     private string? _currentRoot;
 
-    private void OnActiveDocumentChanged(object? sender, Phoenixml.Platform.Documents.Document? doc)
+    private void OnActiveDocumentChanged(object? sender, Platform.Documents.Document? doc)
     {
         if (doc?.Source?.LocalPath is not string path) return;
         var folder = Path.GetDirectoryName(path);
@@ -276,7 +276,7 @@ internal sealed class EditorExplorer : DockPanel
         _window.OpenFileOnLaunch(node.Path);
     }
 
-    private async System.Threading.Tasks.Task PickFolderAsync()
+    private async Task PickFolderAsync()
     {
         var topLevel = TopLevel.GetTopLevel(_window.Window);
         if (topLevel is null) return;

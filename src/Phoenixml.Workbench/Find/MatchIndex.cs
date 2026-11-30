@@ -8,7 +8,7 @@ namespace Phoenixml.Workbench.Find;
 /// Tracks the current set of matching <see cref="NodeId"/>s and the single active (focused)
 /// match produced by the most recent <c>FindService</c> run. Mirrors the Plan 13
 /// <c>DiagnosticIndex</c> pattern; consumed by
-/// <see cref="Phoenixml.Platform.Editor.Xml.Tree.XmlTreeNodeProvider"/> via
+/// <see cref="Platform.Editor.Xml.Tree.XmlTreeNodeProvider"/> via
 /// <see cref="IMatchIndex"/> to annotate tree rows with match-highlight state.
 /// </summary>
 public sealed class MatchIndex : IMatchIndex

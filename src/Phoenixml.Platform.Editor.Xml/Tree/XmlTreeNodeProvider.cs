@@ -88,7 +88,7 @@ public sealed class XmlTreeNodeProvider : ITreeNodeProvider
     public event Action? Changed;
 #pragma warning restore CA1003
 
-    private void OnDocumentChanged(Phoenixml.Platform.Abstractions.Documents.DocumentChange change) =>
+    private void OnDocumentChanged(Abstractions.Documents.DocumentChange change) =>
         Changed?.Invoke();
 
     private List<ITreeNode> GetDocumentChildren(XdmDocument doc)

@@ -47,7 +47,7 @@ public class CompoundCommandTests
     {
         var (doc, rootId, child1Id, child2Id) = BuildDoc();
 
-        var commands = new List<Phoenixml.Platform.Abstractions.Documents.IEditorCommand>
+        var commands = new List<Abstractions.Documents.IEditorCommand>
         {
             new RenameElementCommand(doc, rootId,   "root-renamed"),
             new RenameElementCommand(doc, child1Id, "alpha"),
@@ -67,7 +67,7 @@ public class CompoundCommandTests
     {
         var (doc, rootId, child1Id, child2Id) = BuildDoc();
 
-        var commands = new List<Phoenixml.Platform.Abstractions.Documents.IEditorCommand>
+        var commands = new List<Abstractions.Documents.IEditorCommand>
         {
             new RenameElementCommand(doc, rootId,   "root-renamed"),
             new RenameElementCommand(doc, child1Id, "alpha"),
@@ -93,7 +93,7 @@ public class CompoundCommandTests
     {
         var (doc, rootId, _, _) = BuildDoc();
 
-        var commands = new List<Phoenixml.Platform.Abstractions.Documents.IEditorCommand>
+        var commands = new List<Abstractions.Documents.IEditorCommand>
         {
             new RenameElementCommand(doc, rootId, "x"),
         };
@@ -136,7 +136,7 @@ public class CompoundCommandTests
         var cmdA = new SetTextContentCommand(emptyDoc, aId, "hello");
         var cmdB = new SetTextContentCommand(emptyDoc, bId, "world");
 
-        var commands = new List<Phoenixml.Platform.Abstractions.Documents.IEditorCommand> { cmdA, cmdB };
+        var commands = new List<Abstractions.Documents.IEditorCommand> { cmdA, cmdB };
         var compound = new CompoundCommand(commands, "set two texts");
 
         // Before Apply, both commands haven't run so ReferencedNodeIds are empty.
@@ -155,7 +155,7 @@ public class CompoundCommandTests
     {
         var (doc, rootId, _, _) = BuildDoc();
 
-        var commands = new List<Phoenixml.Platform.Abstractions.Documents.IEditorCommand>
+        var commands = new List<Abstractions.Documents.IEditorCommand>
         {
             new RenameElementCommand(doc, rootId, "x"),
         };
@@ -172,7 +172,7 @@ public class CompoundCommandTests
     [Fact]
     public void EmptyChildrenListThrows()
     {
-        var empty = new List<Phoenixml.Platform.Abstractions.Documents.IEditorCommand>();
+        var empty = new List<Abstractions.Documents.IEditorCommand>();
 
         var ex = Assert.Throws<ArgumentException>(() =>
             new CompoundCommand(empty, "should throw"));
@@ -197,7 +197,7 @@ public class CompoundCommandTests
         var originalText1 = GetText(doc, child1Id);
         var originalText2 = GetText(doc, child2Id);
 
-        var commands = new List<Phoenixml.Platform.Abstractions.Documents.IEditorCommand>
+        var commands = new List<Abstractions.Documents.IEditorCommand>
         {
             new SetTextContentCommand(doc, child1Id, "replaced-text1"),
             new SetTextContentCommand(doc, child2Id, "replaced-text2"),

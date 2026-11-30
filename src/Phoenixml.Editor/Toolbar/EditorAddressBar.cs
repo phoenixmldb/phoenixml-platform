@@ -26,7 +26,7 @@ internal sealed class EditorAddressBar : Border
 
         _pathBox = new TextBox
         {
-            Watermark = "(no document)",
+            PlaceholderText = "(no document)",
             Padding = new Thickness(4, 2),
         };
         _pathBox.KeyDown += OnKeyDown;
@@ -36,7 +36,7 @@ internal sealed class EditorAddressBar : Border
         OnActiveDocumentChanged(this, window.State.ActiveDocument);
     }
 
-    private void OnActiveDocumentChanged(object? sender, Phoenixml.Platform.Documents.Document? doc)
+    private void OnActiveDocumentChanged(object? sender, Platform.Documents.Document? doc)
     {
         if (doc?.Source is null)
         {

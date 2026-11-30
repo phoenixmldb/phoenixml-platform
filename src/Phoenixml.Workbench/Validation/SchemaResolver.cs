@@ -180,7 +180,7 @@ public sealed class SchemaResolver
                     }
                     combined.Compile();
                 }
-                catch (System.Xml.Schema.XmlSchemaException) { return null; }
+                catch (XmlSchemaException) { return null; }
                 catch (IOException) { return null; }
 
                 return firstResolvedPath is null
