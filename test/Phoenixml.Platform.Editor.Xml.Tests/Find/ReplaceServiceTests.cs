@@ -249,4 +249,67 @@ public class ReplaceServiceTests
         var renamed = (XdmElement)doc.Resolve(elementMatches[0])!;
         Assert.Equal("data", renamed.LocalName);
     }
+
+    [Fact]
+    public void ReplaceAllChangesEachTextNodeSeparately()
+    {
+        var doc = ParseDoc("<root>cat one<!--cat-->cat two</root>");
+        var rootId = doc.Root.DocumentElement!.Value;
+
+        ReplaceAll(doc, "cat", "dog");
+        Assert.Equal("text:dog one|comment:cat|text:dog two", DescribeChildren(doc, rootId));
+
+        doc.Undo.Undo();
+        Assert.Equal("text:cat one|comment:cat|text:cat two", DescribeChildren(doc, rootId));
+
+        doc.Undo.Redo();
+        Assert.Equal("text:dog one|comment:cat|text:dog two", DescribeChildren(doc, rootId));
+    }
+
+    [Fact]
+    public void ReplaceAllInMixedContentKeepsElementsAndRenamesParent()
+    {
+        var doc = ParseDoc("<cat cat=\"cat\">cat<b>bold</b>cat</cat>");
+        var rootId = doc.Root.DocumentElement!.Value;
+
+        ReplaceAll(doc, "cat", "dog");
+        AssertNames(doc, rootId, "dog");
+        Assert.Equal("text:dog|element:b|text:dog", DescribeChildren(doc, rootId));
+
+        doc.Undo.Undo();
+        AssertNames(doc, rootId, "cat");
+        Assert.Equal("text:cat|element:b|text:cat", DescribeChildren(doc, rootId));
+
+        doc.Undo.Redo();
+        AssertNames(doc, rootId, "dog");
+        Assert.Equal("text:dog|element:b|text:dog", DescribeChildren(doc, rootId));
+    }
+
+    private static void ReplaceAll(XmlDocument doc, string query, string replacement)
+    {
+        var matches = FindService.Find(doc, query, matchCase: true);
+        var commands = ReplaceService.BuildReplacements(
+            doc, matches, query, replacement, matchCase: true);
+        doc.Undo.Execute(new CompoundCommand(commands, "Replace all"));
+    }
+
+    private static void AssertNames(XmlDocument doc, NodeId elementId, string expected)
+    {
+        var element = (XdmElement)doc.Resolve(elementId)!;
+        var attribute = (XdmAttribute)doc.Resolve(Assert.Single(element.Attributes))!;
+        Assert.Equal(expected, element.LocalName);
+        Assert.Equal(expected, attribute.LocalName);
+        Assert.Equal(expected, attribute.Value);
+    }
+
+    private static string DescribeChildren(XmlDocument doc, NodeId elementId) =>
+        string.Join("|", ((XdmElement)doc.Resolve(elementId)!).Children.Select(id =>
+            doc.Resolve(id) switch
+            {
+                XdmText t => $"text:{t.Value}",
+                XdmComment c => $"comment:{c.Value}",
+                XdmProcessingInstruction pi => $"pi:{pi.Target} {pi.Value}",
+                XdmElement e => $"element:{e.LocalName}",
+                _ => "missing",
+            }));
 }

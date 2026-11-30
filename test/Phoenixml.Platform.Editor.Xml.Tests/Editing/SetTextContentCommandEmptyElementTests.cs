@@ -222,4 +222,43 @@ public class SetTextContentCommandEmptyElementTests
         Assert.NotNull(textChild);
         Assert.Contains(textChild.Id, cmd.ReferencedNodeIds);
     }
+
+    [Theory]
+    [InlineData("hello", "comment:note|pi:keep me|text:hello")]
+    [InlineData("", "comment:note|pi:keep me|text:")]
+    public void AddedTextKeepsCommentsAndInstructions(string value, string expected)
+    {
+        var (doc, rootId) = ParseRoot("<root><!--note--><?keep me?></root>");
+        var original = ((XdmElement)doc.Resolve(rootId)!).Children.ToList();
+
+        doc.Undo.Execute(new SetTextContentCommand(doc, rootId, value));
+        var edited = ((XdmElement)doc.Resolve(rootId)!).Children.ToList();
+        Assert.Equal(expected, DescribeChildren(doc, rootId));
+
+        doc.Undo.Undo();
+        Assert.Equal(original, ((XdmElement)doc.Resolve(rootId)!).Children);
+
+        doc.Undo.Redo();
+        Assert.Equal(edited, ((XdmElement)doc.Resolve(rootId)!).Children);
+        Assert.Equal(expected, DescribeChildren(doc, rootId));
+    }
+
+    private static (XmlDocument Doc, NodeId RootId) ParseRoot(string xml)
+    {
+        var (result, nsTable) = XmlDocument.ParseXml(xml);
+        var doc = new XmlDocument(
+            PlatformDocumentId.New(), source: null, "test.xml", result, nsTable);
+        return (doc, result.Document.DocumentElement!.Value);
+    }
+
+    private static string DescribeChildren(XmlDocument doc, NodeId elementId) =>
+        string.Join("|", ((XdmElement)doc.Resolve(elementId)!).Children.Select(id =>
+            doc.Resolve(id) switch
+            {
+                XdmText t => $"text:{t.Value}",
+                XdmComment c => $"comment:{c.Value}",
+                XdmProcessingInstruction pi => $"pi:{pi.Target} {pi.Value}",
+                XdmElement e => $"element:{e.LocalName}",
+                _ => "missing",
+            }));
 }
