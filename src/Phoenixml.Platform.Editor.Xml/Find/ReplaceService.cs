@@ -30,7 +30,7 @@ namespace Phoenixml.Platform.Editor.Xml.Find;
 ///   </description></item>
 ///   <item><description>
 ///     <see cref="XdmText"/> — substring replace on <c>Value</c> →
-///     emits a <see cref="SetTextContentCommand"/> against the text node's parent element.
+///     emits a <see cref="SetTextContentCommand"/> that changes only that text node.
 ///     Text nodes with a <see langword="null"/> parent are skipped defensively.
 ///   </description></item>
 /// </list>
@@ -120,10 +120,10 @@ public sealed class ReplaceService
                     var newText = ReplaceSubstring(t.Value, query, replacement, comparison);
                     if (newText != t.Value)
                     {
-                        // SetTextContentCommand operates on the parent element, not the
-                        // text node itself. Skip orphaned text nodes defensively.
+                        // Change only the matched node: its parent can have other text.
+                        // Skip orphaned text nodes defensively.
                         if (t.Parent is NodeId parentId)
-                            commands.Add(new SetTextContentCommand(doc, parentId, newText));
+                            commands.Add(SetTextContentCommand.ForTextNode(doc, parentId, id, newText));
                     }
                     break;
                 }

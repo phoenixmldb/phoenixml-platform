@@ -168,4 +168,84 @@ public class XmlDocumentCompactTests
         }
         return count;
     }
+
+    [Theory]
+    [InlineData("<root>One<!--note-->Two</root>", false)]
+    [InlineData("<root>One<!--note-->Two</root>", true)]
+    [InlineData("<root><!--note--><?keep me?></root>", false)]
+    [InlineData("<root><!--note--><?keep me?></root>", true)]
+    public void CompactKeepsNodesNeededByTextEdit(string xml, bool undoBeforeCompact)
+    {
+        var (doc, rootId) = ParseRoot(xml);
+        var original = DescribeChildren(doc, rootId);
+        doc.Undo.Execute(new SetTextContentCommand(doc, rootId, "New"));
+        var edited = DescribeChildren(doc, rootId);
+
+        if (undoBeforeCompact) doc.Undo.Undo();
+        doc.Compact();
+        if (!undoBeforeCompact) doc.Undo.Undo();
+        Assert.Equal(original, DescribeChildren(doc, rootId));
+
+        doc.Undo.Redo();
+        Assert.Equal(edited, DescribeChildren(doc, rootId));
+        Assert.DoesNotContain("missing", original + edited, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompactKeepsNodesNeededByMergedTextEdit(bool undoBeforeCompact)
+    {
+        var (doc, rootId) = ParseRoot("<root>One<!--note-->Two</root>");
+        doc.Undo.Execute(new SetTextContentCommand(doc, rootId, "First"));
+        doc.Undo.Execute(new SetTextContentCommand(doc, rootId, "Second"));
+
+        if (undoBeforeCompact) doc.Undo.Undo();
+        doc.Compact();
+        if (!undoBeforeCompact) doc.Undo.Undo();
+        Assert.Equal("text:One|comment:note|text:Two", DescribeChildren(doc, rootId));
+
+        doc.Undo.Redo();
+        Assert.Equal("text:Second|comment:note", DescribeChildren(doc, rootId));
+    }
+
+    [Fact]
+    public void CompactKeepsNodesWhenCommentIsDeletedAfterTextEdit()
+    {
+        var (doc, rootId) = ParseRoot("<root>One<!--note-->Two</root>");
+        var commentId = ((XdmElement)doc.Resolve(rootId)!).Children[1];
+        doc.Undo.Execute(new SetTextContentCommand(doc, rootId, "New"));
+        doc.Undo.Execute(new DeleteNodeCommand(doc, commentId));
+        doc.Compact();
+
+        doc.Undo.Undo();
+        Assert.Equal("text:New|comment:note", DescribeChildren(doc, rootId));
+
+        doc.Undo.Undo();
+        Assert.Equal("text:One|comment:note|text:Two", DescribeChildren(doc, rootId));
+
+        doc.Compact();
+        doc.Undo.Redo();
+        doc.Undo.Redo();
+        Assert.Equal("text:New", DescribeChildren(doc, rootId));
+    }
+
+    private static (XmlDocument Doc, NodeId RootId) ParseRoot(string xml)
+    {
+        var (result, nsTable) = XmlDocument.ParseXml(xml);
+        var doc = new XmlDocument(
+            PlatformDocumentId.New(), source: null, "test.xml", result, nsTable);
+        return (doc, result.Document.DocumentElement!.Value);
+    }
+
+    private static string DescribeChildren(XmlDocument doc, NodeId elementId) =>
+        string.Join("|", ((XdmElement)doc.Resolve(elementId)!).Children.Select(id =>
+            doc.Resolve(id) switch
+            {
+                XdmText t => $"text:{t.Value}",
+                XdmComment c => $"comment:{c.Value}",
+                XdmProcessingInstruction pi => $"pi:{pi.Target} {pi.Value}",
+                XdmElement e => $"element:{e.LocalName}",
+                _ => "missing",
+            }));
 }
