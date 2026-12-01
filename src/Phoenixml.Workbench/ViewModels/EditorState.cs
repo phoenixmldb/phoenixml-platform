@@ -1,4 +1,3 @@
-using System;
 using System.Collections.ObjectModel;
 using Phoenixml.Platform.Documents;
 using Phoenixml.Platform.Editor.Xml;

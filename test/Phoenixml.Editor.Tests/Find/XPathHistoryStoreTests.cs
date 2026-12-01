@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using Phoenixml.Workbench.Find;
 using Xunit;
 

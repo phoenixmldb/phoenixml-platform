@@ -1,4 +1,3 @@
-using System;
 using Phoenixml.Workbench.Shell;
 
 namespace Phoenixml.Workbench.Commands;

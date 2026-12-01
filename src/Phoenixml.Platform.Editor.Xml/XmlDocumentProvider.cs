@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.IO;
 using Phoenixml.Platform.Abstractions.Documents;
 
 namespace Phoenixml.Platform.Editor.Xml;

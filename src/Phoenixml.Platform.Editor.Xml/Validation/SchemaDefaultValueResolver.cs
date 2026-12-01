@@ -1,4 +1,3 @@
-using System;
 using System.Xml.Schema;
 
 namespace Phoenixml.Platform.Editor.Xml.Validation;

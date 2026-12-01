@@ -1,4 +1,3 @@
-using System.Text;
 using PhoenixmlDb.Core;
 using PhoenixmlDb.Xdm.Nodes;
 using Phoenixml.Platform.Abstractions.Documents;

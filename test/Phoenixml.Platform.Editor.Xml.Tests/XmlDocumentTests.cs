@@ -1,10 +1,6 @@
-using System;
-using System.IO;
-using System.Threading.Tasks;
 using PhoenixmlDb.Core;
 using PhoenixmlDb.Xdm.Nodes;
 using Phoenixml.Platform.Abstractions.Documents;
-using Phoenixml.Platform.Editor.Xml;
 using Xunit;
 using PlatformDocumentId = Phoenixml.Platform.Abstractions.Documents.DocumentId;
 

@@ -1,7 +1,3 @@
-using System;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using Phoenixml.Platform.Abstractions.Documents;
 using Phoenixml.Platform.Documents;
 

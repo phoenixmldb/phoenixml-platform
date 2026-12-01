@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using PhoenixmlDb.Xdm.Nodes;
 using Phoenixml.Platform.Editor.Xml;
 

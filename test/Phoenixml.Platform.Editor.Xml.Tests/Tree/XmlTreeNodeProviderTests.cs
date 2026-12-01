@@ -1,10 +1,4 @@
-using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using PhoenixmlDb.Core;
 using PhoenixmlDb.Xdm.Nodes;
-using Phoenixml.Platform.Editor.Xml;
 using Phoenixml.Platform.Editor.Xml.Editing;
 using Phoenixml.Platform.Editor.Xml.Tree;
 using Xunit;

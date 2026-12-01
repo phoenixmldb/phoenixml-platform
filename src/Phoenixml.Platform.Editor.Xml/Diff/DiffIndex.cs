@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using PhoenixmlDb.Core;
 
 namespace Phoenixml.Platform.Editor.Xml.Diff;

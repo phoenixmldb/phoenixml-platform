@@ -1,13 +1,9 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using AvaloniaEdit;
 using Phoenixml.Workbench.Lsp;
-using Lsp = Phoenixml.Workbench.Lsp;
 using Phoenixml.Editor.Views.SyntaxHighlighting;
 using Phoenixml.Platform.Abstractions.Documents;
 using Phoenixml.Platform.Editor.Text;

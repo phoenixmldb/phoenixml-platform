@@ -1,4 +1,3 @@
-using System;
 using PhoenixmlDb.Core;
 using Phoenixml.Workbench.Find;
 using Xunit;

@@ -1,5 +1,3 @@
-using System;
-using System.Threading.Tasks;
 using Phoenixml.Editor.Status;
 using Xunit;
 

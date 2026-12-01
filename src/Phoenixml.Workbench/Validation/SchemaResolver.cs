@@ -1,4 +1,3 @@
-using System.IO;
 using System.Xml.Schema;
 using PhoenixmlDb.Core;
 using PhoenixmlDb.Xdm.Nodes;

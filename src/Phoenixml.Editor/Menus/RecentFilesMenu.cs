@@ -1,4 +1,3 @@
-using System.IO;
 using Avalonia.Controls;
 using Phoenixml.Workbench.Settings;
 

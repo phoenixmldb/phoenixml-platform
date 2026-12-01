@@ -1,4 +1,3 @@
-using System;
 using Phoenixml.Workbench.ViewModels;
 using Phoenixml.Platform.Editor.Xml;
 using Xunit;

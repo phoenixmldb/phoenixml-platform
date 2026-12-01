@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using Phoenixml.Platform.Editing;
 using Xunit;
 

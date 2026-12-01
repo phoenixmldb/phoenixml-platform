@@ -1,8 +1,4 @@
-using System;
-using System.IO;
-using System.Threading;
 using Phoenixml.Platform.Abstractions.Documents;
-using Phoenixml.Platform.Editor.Text;
 using Xunit;
 
 namespace Phoenixml.Platform.Editor.Text.Tests;

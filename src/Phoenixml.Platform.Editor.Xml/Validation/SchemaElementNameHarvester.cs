@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Xml;
 using System.Xml.Schema;
 
 namespace Phoenixml.Platform.Editor.Xml.Validation;

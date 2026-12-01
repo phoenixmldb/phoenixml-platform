@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using PhoenixmlDb.Core;
 using Phoenixml.Workbench.Find;
 using Phoenixml.Platform.Editor.Xml;
 using Phoenixml.Platform.Editor.Xml.Tree;

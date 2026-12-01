@@ -1,7 +1,4 @@
-using System;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
 
 namespace Phoenixml.Workbench.Explorer;
 

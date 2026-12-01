@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Phoenixml.Workbench.Clipboard;

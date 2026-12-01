@@ -1,4 +1,3 @@
-using System.IO;
 using Phoenixml.Workbench.Lsp;
 using Phoenixml.Platform.Abstractions.Documents;
 using Xunit;

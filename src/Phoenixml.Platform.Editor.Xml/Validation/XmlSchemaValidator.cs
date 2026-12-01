@@ -1,8 +1,6 @@
-using System.Collections.Generic;
 using System.Text;
 using System.Xml;
 using System.Xml.Schema;
-using PhoenixmlDb.Core;
 using PhoenixmlDb.Xdm.Nodes;
 using Phoenixml.Platform.Abstractions.Editing;
 

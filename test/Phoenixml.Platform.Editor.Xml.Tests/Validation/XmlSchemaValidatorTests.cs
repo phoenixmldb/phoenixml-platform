@@ -1,10 +1,5 @@
-using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 using PhoenixmlDb.Xdm.Nodes;
 using Phoenixml.Platform.Abstractions.Editing;
-using Phoenixml.Platform.Editor.Xml;
 using Xunit;
 using SchemaValidator = Phoenixml.Platform.Editor.Xml.Validation.XmlSchemaValidator;
 

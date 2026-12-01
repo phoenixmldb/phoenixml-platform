@@ -1,4 +1,3 @@
-using System.IO;
 using Phoenixml.Platform.Abstractions.Documents;
 
 namespace Phoenixml.Workbench.Lsp;

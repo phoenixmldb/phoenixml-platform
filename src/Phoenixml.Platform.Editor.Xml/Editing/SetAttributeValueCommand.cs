@@ -1,6 +1,5 @@
 using PhoenixmlDb.Core;
 using PhoenixmlDb.Xdm.Nodes;
-using Phoenixml.Platform.Abstractions.Documents;
 using PlatformDocument = Phoenixml.Platform.Abstractions.Documents.IDocument;
 using PlatformEditorCommand = Phoenixml.Platform.Abstractions.Documents.IEditorCommand;
 

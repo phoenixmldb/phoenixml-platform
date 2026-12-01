@@ -1,4 +1,3 @@
-using System.IO;
 using System.Xml;
 using System.Xml.Schema;
 using Phoenixml.Platform.Editor.Xml.Validation;

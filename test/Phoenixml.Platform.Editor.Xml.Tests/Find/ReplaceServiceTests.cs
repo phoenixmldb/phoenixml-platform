@@ -1,8 +1,5 @@
-using System.Collections.Generic;
-using System.Linq;
 using PhoenixmlDb.Core;
 using PhoenixmlDb.Xdm.Nodes;
-using Phoenixml.Platform.Editor.Xml;
 using Phoenixml.Platform.Editor.Xml.Editing;
 using Phoenixml.Platform.Editor.Xml.Find;
 using Xunit;

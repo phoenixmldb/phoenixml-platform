@@ -1,5 +1,3 @@
-using System.Linq;
-using PhoenixmlDb.Xdm.Nodes;
 using Phoenixml.Platform.Editor.Xml.Diff;
 using Xunit;
 

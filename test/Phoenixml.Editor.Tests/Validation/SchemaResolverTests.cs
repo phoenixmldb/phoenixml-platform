@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-using System.Threading.Tasks;
 using Phoenixml.Workbench.Settings;
 using Phoenixml.Workbench.Validation;
 using Phoenixml.Platform.Editor.Xml;

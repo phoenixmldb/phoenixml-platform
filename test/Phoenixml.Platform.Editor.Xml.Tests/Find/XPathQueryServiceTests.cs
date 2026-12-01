@@ -1,5 +1,3 @@
-using System.Linq;
-using System.Threading.Tasks;
 using PhoenixmlDb.Xdm.Nodes;
 using Phoenixml.Platform.Editor.Xml.Find;
 using Xunit;

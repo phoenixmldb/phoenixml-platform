@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using Phoenixml.Workbench.Clipboard;
 using Xunit;
 

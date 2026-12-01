@@ -1,9 +1,6 @@
-using System;
-using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Phoenixml.Platform.Editor.Xml;
 
 namespace Phoenixml.Editor.Toolbar;
 

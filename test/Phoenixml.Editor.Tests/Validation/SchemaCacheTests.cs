@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-using System.Xml.Schema;
 using Phoenixml.Workbench.Validation;
 using Xunit;
 
