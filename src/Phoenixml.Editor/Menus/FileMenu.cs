@@ -36,6 +36,9 @@ internal static class FileMenu
         var compareItem = new MenuItem { Header = "_Compare With..." };
         compareItem.Click += async (_, _) => await window.CompareWithFileAsync();
 
+        var xincludeItem = new MenuItem { Header = "Expand _XIncludes" };
+        xincludeItem.Click += (_, _) => window.ExpandXIncludes();
+
         var exitItem = new MenuItem { Header = "E_xit" };
         exitItem.Click += (_, _) => ExitCommand.Execute(window.ShellHost);
 
@@ -47,7 +50,7 @@ internal static class FileMenu
             ItemsSource = new object[]
             {
                 openItem, recentItem, saveItem, saveAsItem, setSchemaItem,
-                new Separator(), compareItem, new Separator(), exitItem,
+                new Separator(), compareItem, xincludeItem, new Separator(), exitItem,
             },
         };
     }

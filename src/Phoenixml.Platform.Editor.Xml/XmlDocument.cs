@@ -68,6 +68,18 @@ public sealed class XmlDocument : Document
         return new XmlDocument(PlatformDocumentId.New(), new Uri(path), displayName, result, nsTable);
     }
 
+    /// <summary>Creates an in-memory document with no <c>Source</c>; saving prompts for a location.</summary>
+    /// <param name="displayName">Tab title.</param>
+    /// <param name="xml">Well-formed XML text.</param>
+    /// <exception cref="System.Xml.XmlException">The text is not well-formed.</exception>
+    public static XmlDocument CreateUnsaved(string displayName, string xml)
+    {
+        ArgumentNullException.ThrowIfNull(displayName);
+        ArgumentNullException.ThrowIfNull(xml);
+        var (result, nsTable) = ParseXml(xml);
+        return new XmlDocument(PlatformDocumentId.New(), source: null, displayName, result, nsTable);
+    }
+
     /// <inheritdoc/>
     public override async ValueTask SaveAsync(CancellationToken ct)
     {
