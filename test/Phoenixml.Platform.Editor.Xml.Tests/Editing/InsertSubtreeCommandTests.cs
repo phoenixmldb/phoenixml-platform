@@ -279,4 +279,37 @@ public class InsertSubtreeCommandTests
             System.IO.Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void InsertAfterPlacesTheSubtreeRightAfterThatSibling()
+    {
+        var (result, nsTable) = XmlDocument.ParseXml("<r><a/><b/><c/></r>");
+        var doc = new XmlDocument(PlatformDocumentId.New(), source: null, "r.xml", result, nsTable);
+        var rootId = result.Document.DocumentElement!.Value;
+        var root = (XdmElement)doc.Resolve(rootId)!;
+        var aId = root.Children[0];
+
+        doc.Undo.Execute(new InsertSubtreeCommand(doc, rootId, "<a2/>", aId, "Duplicate node"));
+
+        var names = ((XdmElement)doc.Resolve(rootId)!).Children
+            .Select(id => ((XdmElement)doc.Resolve(id)!).LocalName).ToArray();
+        Assert.Equal("a,a2,b,c", string.Join(",", names));
+
+        doc.Undo.Undo();
+        names = ((XdmElement)doc.Resolve(rootId)!).Children
+            .Select(id => ((XdmElement)doc.Resolve(id)!).LocalName).ToArray();
+        Assert.Equal("a,b,c", string.Join(",", names));
+    }
+
+    [Fact]
+    public void InsertAfterAnUnknownSiblingAppends()
+    {
+        var (doc, libraryId) = BuildDoc();
+        var stranger = new NodeId(999_999);
+
+        doc.Undo.Execute(new InsertSubtreeCommand(doc, libraryId, "<note/>", stranger, "Duplicate node"));
+
+        var library = (XdmElement)doc.Resolve(libraryId)!;
+        Assert.Equal("note", ((XdmElement)doc.Resolve(library.Children[^1])!).LocalName);
+    }
 }

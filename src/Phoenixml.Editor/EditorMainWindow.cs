@@ -1418,6 +1418,42 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// element via <see cref="InsertSubtreeCommand"/>. Silently ignores malformed clipboard XML
     /// and non-element selections (Plan 19 will surface parse errors in the status bar).
     /// </summary>
+    /// <summary>
+    /// Duplicates the selected element, placing the copy directly after it. One undo step.
+    /// The document element cannot be duplicated: a document has a single root.
+    /// </summary>
+    internal void DuplicateSelection()
+    {
+        if (_state.ActiveDocument is not XmlDocument doc) return;
+        if (_nodeList.SelectedNode is not XmlTreeNode { XdmNode: XdmElement el })
+        {
+            NotifyAction("Duplicate: select an element first");
+            return;
+        }
+
+        if (el.Parent is not { } parentId || doc.Resolve(parentId) is not XdmElement)
+        {
+            NotifyAction("Duplicate: the document element has no place for a sibling");
+            return;
+        }
+
+        try
+        {
+            var xml = SubtreeSerializer.Serialize(doc, el.Id);
+            doc.Undo.Execute(new InsertSubtreeCommand(doc, parentId, xml, el.Id, "Duplicate node"));
+            _nodeList.ExpandById(parentId.ToString());
+            NotifyAction($"Duplicated <{el.LocalName}>");
+        }
+        catch (System.Xml.XmlException ex)
+        {
+            NotifyAction($"Duplicate failed: {ex.Message}");
+        }
+        catch (InvalidOperationException ex)
+        {
+            NotifyAction($"Duplicate failed: {ex.Message}");
+        }
+    }
+
     private async Task PasteAsync()
     {
         if (_clipboard is null) return;
