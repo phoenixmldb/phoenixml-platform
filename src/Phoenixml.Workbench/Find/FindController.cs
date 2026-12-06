@@ -37,6 +37,12 @@ public interface IFindHost
     /// <param name="active">1-based active match index (0 when no active match).</param>
     /// <param name="total">Total number of matches.</param>
     void SetMatchCount(int active, int total);
+
+    /// <summary>
+    /// String form of the currently selected node's id, or <see langword="null"/> when nothing is
+    /// selected. A search starts at the first match at or after this node.
+    /// </summary>
+    string? SelectedNodeId => null;
 }
 
 /// <summary>
@@ -61,6 +67,8 @@ public sealed class FindController
     private bool _lastMatchCase;
     private XmlDocument? _subscribedDoc;
     private bool _refreshing;
+    private string? _anchorId;
+    private bool _pickFromAnchor;
 
     /// <summary>
     /// Initializes a new <see cref="FindController"/> with the given host and match index.
@@ -83,10 +91,14 @@ public sealed class FindController
     /// <param name="matchCase"><see langword="true"/> for case-sensitive search.</param>
     public void OnQueryChanged(string query, bool matchCase)
     {
+        // A search begins when the box goes from empty to non-empty: remember where the user was,
+        // so typing jumps to the nearest match from there rather than the top of the document.
+        if (string.IsNullOrEmpty(_lastQuery) && !string.IsNullOrEmpty(query))
+            _anchorId = _host.SelectedNodeId;
         _lastQuery = query;
         _lastMatchCase = matchCase;
-        // Reset active index to first match when the query changes.
         _activeIndex = 0;
+        _pickFromAnchor = true;
         SubscribeToActiveDocument();
         RefreshMatches();
     }
@@ -127,6 +139,7 @@ public sealed class FindController
         _matches = [];
         _activeIndex = -1;
         _lastQuery = string.Empty;
+        _anchorId = null;
         _index.Reset([], null);
         _host.ActiveProvider?.TriggerRefresh();
         _host.HideFindBar();
@@ -196,6 +209,12 @@ public sealed class FindController
             }
 
             _matches = FindService.Find(doc, _lastQuery, _lastMatchCase);
+            if (_pickFromAnchor)
+            {
+                _pickFromAnchor = false;
+                _activeIndex = FindService.FirstMatchAtOrAfter(doc, _matches, _anchorId);
+            }
+
             _activeIndex = _matches.Count > 0
                 ? Math.Min(_activeIndex >= 0 ? _activeIndex : 0, _matches.Count - 1)
                 : -1;

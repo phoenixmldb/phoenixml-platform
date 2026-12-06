@@ -1490,6 +1490,8 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     void IFindHost.HideFindBar() => HideFindBar();
 
     /// <inheritdoc/>
+    string? IFindHost.SelectedNodeId => _nodeList.SelectedNode?.Id;
+
     void IFindHost.SetMatchCount(int active, int total) =>
         _findBar.SetMatchCount(active, total);
 
