@@ -57,6 +57,33 @@ public sealed class TextDocument : Document
         MarkClean();
     }
 
+    /// <summary>Saves the buffer to <paramref name="target"/> and makes that the document's source.</summary>
+    /// <param name="target">Target file URI.</param>
+    /// <param name="ct">Cancellation token.</param>
+    public async ValueTask SaveAsAsync(Uri target, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var path = target.LocalPath;
+        var tempPath = path + ".tmp";
+        await File.WriteAllTextAsync(tempPath, _text, ct).ConfigureAwait(false);
+        File.Move(tempPath, path, overwrite: true);
+        Source = target;
+        DisplayName = Path.GetFileName(path);
+        MarkClean();
+    }
+
+    /// <summary>Creates a document that has no file yet and counts as unsaved, such as a transform result.</summary>
+    /// <param name="displayName">Tab title.</param>
+    /// <param name="kind">Document kind.</param>
+    /// <param name="text">Initial buffer text.</param>
+    /// <returns>A dirty document with no <see cref="Document.Source"/>.</returns>
+    public static TextDocument CreateUnsaved(string displayName, DocumentKind kind, string text)
+    {
+        var doc = new TextDocument(DocumentId.New(), source: null, displayName, kind, text);
+        doc.IsDirty = true;
+        return doc;
+    }
+
     /// <summary>Loads a <see cref="TextDocument"/> from a file path.</summary>
     public static async ValueTask<TextDocument> LoadAsync(string path, CancellationToken ct)
     {

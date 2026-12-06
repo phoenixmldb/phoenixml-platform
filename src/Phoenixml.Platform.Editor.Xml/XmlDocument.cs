@@ -219,6 +219,10 @@ public sealed class XmlDocument : Document
         => id == NamespaceId.None ? null
             : _namespaceById.TryGetValue(id, out var uri) ? uri : null;
 
+    /// <summary>Serializes the document, including unsaved edits, to an XML string.</summary>
+    /// <returns>The XML text.</returns>
+    public string ToXmlString() => SerializeToString();
+
     /// <summary>Serializes the XDM document back to an XML string.</summary>
     internal string SerializeToString()
     {

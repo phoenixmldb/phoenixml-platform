@@ -23,6 +23,7 @@
   <ItemGroup>
     <PackageReference Include="PhoenixmlDb.Core" />
     <PackageReference Include="PhoenixmlDb.XQuery" />
+    <PackageReference Include="PhoenixmlDb.Xslt" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Phoenixml.Platform.Editor.Xml.Tests" />

@@ -417,7 +417,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
 
         var menu = new Menu
         {
-            ItemsSource = new[] { FileMenu.Build(this), EditMenu.Build(this) },
+            ItemsSource = new[] { FileMenu.Build(this), EditMenu.Build(this), TransformMenu.Build(this) },
         };
         DockPanel.SetDock(menu, Dock.Top);
         var toolbar = new Phoenixml.Editor.Toolbar.EditorToolbar(this);
@@ -774,9 +774,10 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     private async Task StartLspSessionAsync(ViewModels.DocumentTab tab, Phoenixml.Platform.Editor.Text.TextDocument doc)
     {
         var path = _lspRegistry.PathFor(doc.Kind);
-        if (path is null || !System.IO.File.Exists(path))
+        if (path is null) return; // kind has no language server (plain text, transform results)
+        if (!System.IO.File.Exists(path))
         {
-            NotifyAction($"LSP server not found for {doc.Kind} ({path ?? "no path"})");
+            NotifyAction($"LSP server not found for {doc.Kind} ({path})");
             return;
         }
         try

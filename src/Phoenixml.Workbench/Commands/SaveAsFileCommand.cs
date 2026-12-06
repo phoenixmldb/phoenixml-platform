@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using System.IO;
+using Phoenixml.Platform.Editor.Text;
 using Phoenixml.Platform.Editor.Xml;
 using Phoenixml.Workbench.IO;
 using Phoenixml.Workbench.Settings;
@@ -10,7 +12,7 @@ namespace Phoenixml.Workbench.Commands;
 
 /// <summary>
 /// Show the Save As picker and write the active document to the chosen path.
-/// MVP scope: XmlDocument only (text-document save-as is Plan 27).
+/// Handles XML documents and text documents (XSLT, XQuery, transform results).
 /// </summary>
 public static class SaveAsFileCommand
 {
@@ -29,12 +31,28 @@ public static class SaveAsFileCommand
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (state.ActiveDocument is not XmlDocument doc) return;
+        switch (state.ActiveDocument)
+        {
+            case XmlDocument xml:
+            {
+                var path = await dialog.SaveFileAsync("Save XML file", ".xml", s_xmlFilters, ct).ConfigureAwait(true);
+                if (path is null) return;
+                await xml.SaveAsAsync(new Uri(path), ct).ConfigureAwait(true);
+                settings.RecordRecentFile(path);
+                break;
+            }
 
-        var path = await dialog.SaveFileAsync("Save XML file", ".xml", s_xmlFilters, ct).ConfigureAwait(true);
-        if (path is null) return;
-
-        await doc.SaveAsAsync(new Uri(path), ct).ConfigureAwait(true);
-        settings.RecordRecentFile(path);
+            case TextDocument text:
+            {
+                var ext = Path.GetExtension(text.DisplayName);
+                if (string.IsNullOrEmpty(ext)) ext = ".txt";
+                var filters = new[] { new FileFilter("Files", ["*" + ext]), new FileFilter("All files", ["*.*"]) };
+                var path = await dialog.SaveFileAsync("Save file", ext, filters, ct).ConfigureAwait(true);
+                if (path is null) return;
+                await text.SaveAsAsync(new Uri(path), ct).ConfigureAwait(true);
+                settings.RecordRecentFile(path);
+                break;
+            }
+        }
     }
 }
