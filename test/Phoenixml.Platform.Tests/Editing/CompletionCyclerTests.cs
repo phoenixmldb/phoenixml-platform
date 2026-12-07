@@ -39,4 +39,13 @@ public class CompletionCyclerTests
     {
         Assert.Equal("title", CompletionCycler.Next(s_names, "", "", backwards: false));
     }
+
+    [Fact]
+    public void RingListsTheSeedMatchesInOrder()
+    {
+        var ring = CompletionCycler.Ring(s_names, "t");
+        Assert.Equal(CompletionCycler.Next(s_names, "t", "t", backwards: false), ring[0]);
+        Assert.All(ring, c => Assert.StartsWith("t", c, StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(CompletionCycler.Ring(s_names, "zz"));
+    }
 }

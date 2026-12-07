@@ -335,7 +335,42 @@ public sealed partial class NodeListView : UserControl
         row.LastCompletion = next;
         tb.Text = next;
         tb.CaretIndex = next.Length;
+        ShowCompletionList(tb, CompletionCycler.Ring(row.CompletionCandidates, row.CompletionSeed ?? string.Empty), next);
         return true;
+    }
+
+    private Popup? _completionPopup;
+    private ListBox? _completionList;
+
+    // Display-only: the popup never takes focus, so the inline editor keeps the keyboard.
+    private void ShowCompletionList(TextBox anchor, IReadOnlyList<string> ring, string current)
+    {
+        if (_completionPopup is null)
+        {
+            _completionList = new ListBox { Focusable = false, MaxHeight = 200, MinWidth = 120 };
+            _completionPopup = new Popup
+            {
+                Child = new Border
+                {
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = Brushes.Gray,
+                    Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x26)),
+                    Child = _completionList,
+                },
+                Placement = PlacementMode.Bottom,
+                IsLightDismissEnabled = false,
+            };
+        }
+
+        _completionPopup.PlacementTarget = anchor;
+        _completionList!.ItemsSource = ring;
+        _completionList.SelectedItem = current;
+        _completionPopup.IsOpen = true;
+    }
+
+    private void HideCompletionList()
+    {
+        if (_completionPopup is { IsOpen: true }) _completionPopup.IsOpen = false;
     }
 
     /// <summary>
@@ -844,6 +879,7 @@ public sealed partial class NodeListView : UserControl
     private void EditingBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox tb || tb.DataContext is not NodeRowViewModel row) return;
+        if (e.Key is not (Key.Tab or Key.LeftShift or Key.RightShift)) HideCompletionList();
         if (e.Key == Key.Tab)
         {
             if (TryComplete(tb, row, CompletionKind.Name, e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
@@ -863,6 +899,7 @@ public sealed partial class NodeListView : UserControl
 
     private void EditingBox_LostFocus(object? sender, RoutedEventArgs e)
     {
+        HideCompletionList();
         if (sender is TextBox tb && tb.DataContext is NodeRowViewModel row && row.IsEditing)
             CommitEdit(row, tb.Text ?? string.Empty);
     }
@@ -890,6 +927,7 @@ public sealed partial class NodeListView : UserControl
     private void ValueBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox tb || tb.DataContext is not NodeRowViewModel row) return;
+        if (e.Key is not (Key.Tab or Key.LeftShift or Key.RightShift)) HideCompletionList();
         if (e.Key == Key.Tab)
         {
             if (TryComplete(tb, row, CompletionKind.Value, e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
@@ -909,6 +947,7 @@ public sealed partial class NodeListView : UserControl
 
     private void ValueBox_LostFocus(object? sender, RoutedEventArgs e)
     {
+        HideCompletionList();
         if (sender is TextBox tb && tb.DataContext is NodeRowViewModel row && row.IsValueEditing)
             CommitValueEdit(row, tb.Text ?? string.Empty);
     }

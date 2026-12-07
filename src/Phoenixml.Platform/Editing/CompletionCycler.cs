@@ -3,6 +3,20 @@ namespace Phoenixml.Platform.Editing;
 /// <summary>Picks the next completion for repeated Tab presses in an inline editor.</summary>
 public static class CompletionCycler
 {
+    /// <summary>The distinct candidates starting with <paramref name="seed"/> (case-insensitive), in order.</summary>
+    /// <param name="candidates">All suggestions.</param>
+    /// <param name="seed">What the user typed before pressing Tab.</param>
+    /// <returns>The matching candidates; empty when none match.</returns>
+    public static IReadOnlyList<string> Ring(IReadOnlyList<string> candidates, string seed)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentNullException.ThrowIfNull(seed);
+        return candidates
+            .Where(c => c.StartsWith(seed, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
     /// <summary>
     /// Returns the candidate to show next: the candidates starting with <paramref name="seed"/>
     /// (case-insensitive) form a ring, and each call advances from <paramref name="current"/>.
@@ -18,15 +32,19 @@ public static class CompletionCycler
         ArgumentNullException.ThrowIfNull(seed);
         ArgumentNullException.ThrowIfNull(current);
 
-        var ring = candidates
-            .Where(c => c.StartsWith(seed, StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        var ring = Ring(candidates, seed);
         if (ring.Count == 0) return null;
 
-        var at = ring.FindIndex(c => string.Equals(c, current, StringComparison.Ordinal));
+        var at = IndexOf(ring, current);
         if (at < 0) return backwards ? ring[^1] : ring[0];
         var next = (at + (backwards ? -1 : 1) + ring.Count) % ring.Count;
         return ring[next];
+    }
+
+    private static int IndexOf(IReadOnlyList<string> ring, string value)
+    {
+        for (var i = 0; i < ring.Count; i++)
+            if (string.Equals(ring[i], value, StringComparison.Ordinal)) return i;
+        return -1;
     }
 }
