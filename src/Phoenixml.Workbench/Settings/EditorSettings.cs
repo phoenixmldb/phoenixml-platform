@@ -21,4 +21,10 @@ public sealed class EditorSettings
     /// Used by the GridSplitter layout introduced in Plan 12. Default 250 dip.
     /// </summary>
     public double ExplorerWidth { get; init; } = 250;
+
+    /// <summary>Whether tree node labels are coloured by kind. Default <see langword="true"/>.</summary>
+    public bool ColorizeNodes { get; init; } = true;
+
+    /// <summary>Tree view font size in points; 0 uses the theme default.</summary>
+    public double TreeFontSize { get; init; }
 }
