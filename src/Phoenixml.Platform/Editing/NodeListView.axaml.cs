@@ -315,6 +315,30 @@ public sealed partial class NodeListView : UserControl
 #pragma warning restore CS0067
 
     /// <summary>
+    /// Supplies completion candidates for the inline editors; Tab cycles through those starting
+    /// with what the user typed. Null (the default) leaves Tab to its normal focus behaviour.
+    /// </summary>
+    public Func<ITreeNode, CompletionKind, IReadOnlyList<string>>? CompletionProvider { get; set; }
+
+    private bool TryComplete(TextBox tb, NodeRowViewModel row, CompletionKind kind, bool backwards)
+    {
+        if (CompletionProvider is null) return false;
+
+        row.CompletionCandidates ??= CompletionProvider(row.Node, kind);
+        var typed = tb.Text ?? string.Empty;
+        if (row.LastCompletion is null || !string.Equals(typed, row.LastCompletion, StringComparison.Ordinal))
+            row.CompletionSeed = typed;
+
+        var next = CompletionCycler.Next(row.CompletionCandidates, row.CompletionSeed ?? string.Empty, typed, backwards);
+        if (next is null) return false;
+
+        row.LastCompletion = next;
+        tb.Text = next;
+        tb.CaretIndex = next.Length;
+        return true;
+    }
+
+    /// <summary>
     /// Raised when the user commits an F2 inline rename (Enter or LostFocus with a changed name).
     /// The first argument is the node being renamed; the second is the new label text.
     /// </summary>
@@ -796,7 +820,12 @@ public sealed partial class NodeListView : UserControl
     private void EditingBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox tb || tb.DataContext is not NodeRowViewModel row) return;
-        if (e.Key == Key.Enter)
+        if (e.Key == Key.Tab)
+        {
+            if (TryComplete(tb, row, CompletionKind.Name, e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+                e.Handled = true;
+        }
+        else if (e.Key == Key.Enter)
         {
             CommitEdit(row, tb.Text ?? string.Empty);
             e.Handled = true;
@@ -837,7 +866,12 @@ public sealed partial class NodeListView : UserControl
     private void ValueBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox tb || tb.DataContext is not NodeRowViewModel row) return;
-        if (e.Key == Key.Enter)
+        if (e.Key == Key.Tab)
+        {
+            if (TryComplete(tb, row, CompletionKind.Value, e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+                e.Handled = true;
+        }
+        else if (e.Key == Key.Enter)
         {
             CommitValueEdit(row, tb.Text ?? string.Empty);
             e.Handled = true;
@@ -971,6 +1005,22 @@ public sealed class NodeRowViewModel : INotifyPropertyChanged
         },
     };
 
+    /// <summary>Completion candidates for the current edit session; null until Tab is first pressed.</summary>
+    internal IReadOnlyList<string>? CompletionCandidates { get; set; }
+
+    /// <summary>The text typed before the first Tab of a cycling run.</summary>
+    internal string? CompletionSeed { get; set; }
+
+    /// <summary>The last text a Tab press inserted; a different editor text starts a new run.</summary>
+    internal string? LastCompletion { get; set; }
+
+    private void ResetCompletion()
+    {
+        CompletionCandidates = null;
+        CompletionSeed = null;
+        LastCompletion = null;
+    }
+
     private bool _isEditing;
 
     /// <summary>
@@ -984,6 +1034,7 @@ public sealed class NodeRowViewModel : INotifyPropertyChanged
         {
             if (_isEditing == value) return;
             _isEditing = value;
+            ResetCompletion();
             OnPropertyChanged();
         }
     }
@@ -1015,7 +1066,7 @@ public sealed class NodeRowViewModel : INotifyPropertyChanged
     public bool IsValueEditing
     {
         get => _isValueEditing;
-        set { if (_isValueEditing == value) return; _isValueEditing = value; OnPropertyChanged(); }
+        set { if (_isValueEditing == value) return; _isValueEditing = value; ResetCompletion(); OnPropertyChanged(); }
     }
 
     private string _editingValue = string.Empty;
