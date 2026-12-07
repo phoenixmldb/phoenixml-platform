@@ -28,6 +28,21 @@ public class XmlTreeNodeProviderTests
     }
 
     [Fact]
+    public async Task NodeColorKeyFollowsNodeKind()
+    {
+        var doc = await LoadDocFromXml("<r a=\"1\"><c/></r>", TestContext.Current.CancellationToken).ConfigureAwait(true);
+        var provider = doc.TreeNodes;
+        var docNode = provider.Roots[0];
+        var rootEl = provider.GetChildren(docNode).Single();
+        var kids = provider.GetChildren(rootEl).Cast<XmlTreeNode>().ToList();
+
+        Assert.Null(docNode.NodeColorKey);
+        Assert.Equal("element", rootEl.NodeColorKey);
+        Assert.Contains(kids, k => k.NodeColorKey == "attribute");
+        Assert.Contains(kids, k => k.NodeColorKey == "element");
+    }
+
+    [Fact]
     public async Task RootsHasSingleDocumentNode()
     {
         var doc = await LoadDocFromXml(SimpleXml, TestContext.Current.CancellationToken).ConfigureAwait(true);

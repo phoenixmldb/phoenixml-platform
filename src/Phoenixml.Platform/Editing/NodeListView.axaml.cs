@@ -645,6 +645,27 @@ public sealed partial class NodeListView : UserControl
             Dispatcher.UIThread.Post(Rebuild);
     }
 
+    private void OnPaletteChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess()) Rebuild();
+        else Dispatcher.UIThread.Post(Rebuild);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        NodeColorPalette.Changed += OnPaletteChanged;
+        Rebuild();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        NodeColorPalette.Changed -= OnPaletteChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
     private void Rebuild()
     {
         var host = this.FindControl<ListBox>("RowsHost");
@@ -974,6 +995,25 @@ public sealed class NodeRowViewModel : INotifyPropertyChanged
         "diag.warning" => new SolidColorBrush(Color.Parse("#CA8B00")),
         _              => Brushes.Transparent,
     };
+
+    /// <summary>
+    /// Brush for the name label: the kind colour from <see cref="NodeColorPalette"/>, or the theme's
+    /// primary text colour when colouring is off or the node kind has none.
+    /// </summary>
+    public IBrush LabelBrush
+    {
+        get
+        {
+            var dark = NodeColorPalette.IsDarkTheme();
+            if (NodeColorPalette.Resolve(Node.NodeColorKey, dark) is { } kind) return kind;
+            var app = Application.Current;
+            if (app is not null
+                && app.TryGetResource("Phoenixml.Color.Content.Primary", app.ActualThemeVariant, out var res)
+                && res is IBrush brush)
+                return brush;
+            return dark ? Brushes.White : Brushes.Black;
+        }
+    }
 
     /// <summary>Match-highlight state forwarded from <see cref="Node"/>.</summary>
     public MatchHighlight MatchHighlight => Node.MatchHighlight;

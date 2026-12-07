@@ -65,7 +65,7 @@
                         <Grid>
                             <TextBlock Text="{Binding Label}"
                                        IsVisible="{Binding !IsEditing}"
-                                       Foreground="{DynamicResource Phoenixml.Color.Content.Primary}"
+                                       Foreground="{Binding LabelBrush}"
                                        VerticalAlignment="Center" />
                             <TextBox Text="{Binding EditingText, Mode=TwoWay}"
                                      IsVisible="{Binding IsEditing}"

@@ -101,6 +101,16 @@ public sealed class XmlTreeNode : ITreeNode
     }
 
     /// <inheritdoc/>
+    public string? NodeColorKey => XdmNode.NodeKind switch
+    {
+        XdmNodeKind.Element => "element",
+        XdmNodeKind.Attribute => "attribute",
+        XdmNodeKind.Comment => "comment",
+        XdmNodeKind.ProcessingInstruction => "pi",
+        _ => null,
+    };
+
+    /// <inheritdoc/>
     public bool HasChildren => XdmNode switch
     {
         XdmDocument doc => doc.DocumentElement is not null,
