@@ -150,6 +150,32 @@ public class EditorWindowSmokeTests
         Assert.True(popup?.IsOpen, "candidate popup should be open");
     }
 
+    [AvaloniaTheory]
+    [InlineData(0.5, "<root><b/><c><a/></c></root>")]
+    [InlineData(0.05, "<root><b/><a/><c/></root>")]
+    [InlineData(0.95, "<root><b/><c/><a/></root>")]
+    public async Task DroppingARowReordersTheElement(double yFraction, string expected)
+    {
+        var editor = await LaunchWithAsync("<root><a/><b/><c/></root>").ConfigureAwait(true);
+        var tree = editor.Window.GetVisualDescendants().OfType<NodeListView>().First();
+        var root = tree.Provider!.GetChildren(tree.Provider.Roots[0]).Single();
+        var a = tree.Provider.GetChildren(root).Single(n => n.EditableName == "a");
+        var c = tree.Provider.GetChildren(root).Single(n => n.EditableName == "c");
+        tree.EnsureVisibleAndSelect(a.Id);
+        Dispatcher.UIThread.RunJobs();
+
+        var targetRow = tree.GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(i => (i.DataContext as NodeRowViewModel)?.Node.Id == c.Id);
+        using var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(DataFormat.CreateStringApplicationFormat("phoenixml-nodeid"), a.Id));
+        var point = new Avalonia.Point(10, targetRow.Bounds.Height * yFraction);
+        targetRow.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data, targetRow, point, KeyModifiers.None));
+        Dispatcher.UIThread.RunJobs();
+
+        var xml = ((Phoenixml.Platform.Editor.Xml.XmlDocument)editor.State.ActiveDocument!).ToXmlString();
+        Assert.Contains(expected, xml.Replace(" ", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal).Replace("\r", "", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
     private static async Task<Window> OpenOptionsAsync(EditorMainWindow editor)
     {
         Click(editor, "_Edit", "_Options...");
