@@ -146,4 +146,103 @@ public class EditorWindowSmokeTests
         Assert.StartsWith("al", box.Text, StringComparison.Ordinal);
         Assert.True(popup?.IsOpen, "candidate popup should be open");
     }
+
+    private static async Task<Window> OpenOptionsAsync(EditorMainWindow editor)
+    {
+        Click(editor, "_Edit", "_Options...");
+        for (var i = 0; i < 50 && editor.Window.OwnedWindows.Count == 0; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        return Assert.Single(editor.Window.OwnedWindows);
+    }
+
+    private static void PressButton(Window dialog, string text)
+        => dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Content?.ToString() == text)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [AvaloniaFact]
+    public async Task OptionsDialogOkAppliesChosenAppearance()
+    {
+        var editor = await LaunchWithAsync("<a/>").ConfigureAwait(true);
+        var dialog = await OpenOptionsAsync(editor).ConfigureAwait(true);
+        Assert.Equal("Options", dialog.Title);
+
+        dialog.GetVisualDescendants().OfType<CheckBox>().Single().IsChecked = false;
+        dialog.GetVisualDescendants().OfType<NumericUpDown>().Single().Value = 18;
+        PressButton(dialog, "OK");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(editor.Settings.Settings.ColorizeNodes);
+        Assert.Equal(18, editor.Settings.Settings.TreeFontSize);
+        Assert.Empty(editor.Window.OwnedWindows);
+    }
+
+    [AvaloniaFact]
+    public async Task OptionsDialogCancelLeavesSettingsUnchanged()
+    {
+        var editor = await LaunchWithAsync("<a/>").ConfigureAwait(true);
+        var before = editor.Settings.Settings;
+        var dialog = await OpenOptionsAsync(editor).ConfigureAwait(true);
+
+        dialog.GetVisualDescendants().OfType<CheckBox>().Single().IsChecked = !before.ColorizeNodes;
+        dialog.GetVisualDescendants().OfType<NumericUpDown>().Single().Value = 24;
+        PressButton(dialog, "Cancel");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(before.ColorizeNodes, editor.Settings.Settings.ColorizeNodes);
+        Assert.Equal(before.TreeFontSize, editor.Settings.Settings.TreeFontSize);
+        Assert.Empty(editor.Window.OwnedWindows);
+    }
+
+    private static async Task<(EditorMainWindow Editor, Window Dialog)> CloseDirtyWindowAsync()
+    {
+        var editor = await LaunchWithAsync("<a><b/></a>").ConfigureAwait(true);
+        var tree = editor.Window.GetVisualDescendants().OfType<NodeListView>().First();
+        var docElement = tree.Provider!.GetChildren(tree.Provider.Roots[0]).Single();
+        tree.EnsureVisibleAndSelect(tree.Provider.GetChildren(docElement).Single().Id);
+        Dispatcher.UIThread.RunJobs();
+        Click(editor, "_Edit", "_Duplicate");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(editor.State.ActiveDocument!.IsDirty);
+
+        editor.Window.Close();
+        for (var i = 0; i < 50 && editor.Window.OwnedWindows.Count == 0; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        return (editor, Assert.Single(editor.Window.OwnedWindows));
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingWithUnsavedChangesPromptsAndCancelKeepsWindowOpen()
+    {
+        var (editor, dialog) = await CloseDirtyWindowAsync().ConfigureAwait(true);
+        Assert.Equal("Unsaved changes", dialog.Title);
+
+        PressButton(dialog, "Cancel");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(editor.Window.IsVisible);
+        Assert.True(editor.State.ActiveDocument!.IsDirty);
+    }
+
+    [AvaloniaFact]
+    public async Task DiscardAllClosesTheWindow()
+    {
+        var (editor, dialog) = await CloseDirtyWindowAsync().ConfigureAwait(true);
+
+        PressButton(dialog, "Discard All");
+        for (var i = 0; i < 50 && editor.Window.IsVisible; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        Assert.False(editor.Window.IsVisible);
+    }
 }
