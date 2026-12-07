@@ -52,7 +52,8 @@ public sealed class TextDocument : Document
             throw new InvalidOperationException("Cannot save a document with no Source URI; use SaveAsAsync.");
         var path = Source.LocalPath;
         var tempPath = path + ".tmp";
-        await File.WriteAllTextAsync(tempPath, _text, ct).ConfigureAwait(false);
+        // Resume on the caller's context: MarkClean raises Changed, and UI subscribers must not run on a pool thread.
+        await File.WriteAllTextAsync(tempPath, _text, ct).ConfigureAwait(true);
         File.Move(tempPath, path, overwrite: true);
         MarkClean();
     }
@@ -65,7 +66,8 @@ public sealed class TextDocument : Document
         ArgumentNullException.ThrowIfNull(target);
         var path = target.LocalPath;
         var tempPath = path + ".tmp";
-        await File.WriteAllTextAsync(tempPath, _text, ct).ConfigureAwait(false);
+        // Resume on the caller's context: MarkClean raises Changed, and UI subscribers must not run on a pool thread.
+        await File.WriteAllTextAsync(tempPath, _text, ct).ConfigureAwait(true);
         File.Move(tempPath, path, overwrite: true);
         Source = target;
         DisplayName = Path.GetFileName(path);
