@@ -173,8 +173,28 @@ internal static class TransformMenu
 
         var kind = result.Extension is ".xml" or ".xhtml" ? DocumentKind.Xml : DocumentKind.Unknown;
         window.State.OpenDocument(TextDocument.CreateUnsaved($"{label}-result{result.Extension}", kind, result.Output));
+        foreach (var (href, content) in result.Secondary)
+        {
+            var name = SecondaryName(href);
+            var secondaryKind = Path.GetExtension(name) is ".xml" or ".xhtml" ? DocumentKind.Xml : DocumentKind.Unknown;
+            window.State.OpenDocument(TextDocument.CreateUnsaved(name, secondaryKind, content));
+        }
+
+        var extra = result.Secondary.Count == 0 ? string.Empty : $" - {result.Secondary.Count} extra document(s) opened";
         window.NotifyAction(result.Messages.Count == 0
-            ? "Transform complete"
-            : $"Transform complete - {result.Messages.Count} message(s): {result.Messages[0]}");
+            ? "Transform complete" + extra
+            : $"Transform complete{extra} - {result.Messages.Count} message(s): {result.Messages[0]}");
+    }
+
+    /// <summary>A tab name for an <c>xsl:result-document</c> href: its file name, defaulting to .xml.</summary>
+    internal static string SecondaryName(string href)
+    {
+        var name = href;
+        var cut = name.IndexOfAny(['?', '#']);
+        if (cut >= 0) name = name[..cut];
+        name = name.Replace('\\', '/');
+        name = name[(name.LastIndexOf('/') + 1)..];
+        if (name.Length == 0) name = "result-document";
+        return Path.HasExtension(name) ? name : name + ".xml";
     }
 }

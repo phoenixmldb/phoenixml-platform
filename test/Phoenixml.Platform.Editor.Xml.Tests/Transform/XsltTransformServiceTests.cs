@@ -79,4 +79,24 @@ public class XsltTransformServiceTests
         Assert.False(r.Success);
         Assert.NotNull(r.Error);
     }
+
+    [Fact]
+    public async Task ResultDocumentsAreReturnedByHref()
+    {
+        var r = await Run(
+            """
+            <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+              <xsl:template match="/">
+                <main/>
+                <xsl:result-document href="extra.xml"><extra/></xsl:result-document>
+              </xsl:template>
+            </xsl:stylesheet>
+            """);
+
+        Assert.True(r.Success, r.Error);
+        Assert.Contains("<main", r.Output, StringComparison.Ordinal);
+        var extra = Assert.Single(r.Secondary);
+        Assert.Equal("extra.xml", extra.Key);
+        Assert.Contains("<extra", extra.Value, StringComparison.Ordinal);
+    }
 }
