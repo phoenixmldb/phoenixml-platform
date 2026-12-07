@@ -43,26 +43,22 @@
   </ItemGroup>
 
   <!--
-    Plan 27 #8: auto-publish LSP servers into $(OutputPath)tools/ before each build.
-    Skipped when the sibling phoenixmldb-xquery / phoenixmldb-xslt repos aren't checked
-    out, or when the published binary already exists (incremental builds stay fast).
-    ContinueOnError keeps the editor build green even if the LSP publish fails.
+    Publishes the unified PhoenixmlDb language server (XSLT + XQuery) into $(OutputPath)tools/
+    before each build. The server lives in the phoenixml monorepo's devtools/, expected beside
+    this repo (<root>/phoenixml) or overridden with -p:PhoenixmlMonorepoDir=/path/to/phoenixml/.
+    Skipped when the monorepo isn't checked out or the binary already exists (incremental builds
+    stay fast); delete tools/ to force a rebuild. ContinueOnError keeps the editor build green
+    even if the publish fails.
   -->
-  <Target Name="PublishLspServers" BeforeTargets="Build">
+  <Target Name="PublishLspServer" BeforeTargets="Build">
     <PropertyGroup>
+      <PhoenixmlMonorepoDir Condition="'$(PhoenixmlMonorepoDir)' == ''">$(MSBuildThisFileDirectory)../../../phoenixml/</PhoenixmlMonorepoDir>
       <_LspToolsDir>$(OutputPath)tools</_LspToolsDir>
-      <_XQueryLspSrc>$(MSBuildThisFileDirectory)../../../phoenixmldb/phoenixmldb-xquery/src/PhoenixmlDb.XQuery.LanguageServer</_XQueryLspSrc>
-      <_XsltLspSrc>$(MSBuildThisFileDirectory)../../../phoenixmldb/phoenixmldb-xslt/src/PhoenixmlDb.Xslt.LanguageServer</_XsltLspSrc>
+      <_LspSrc>$(PhoenixmlMonorepoDir)devtools/src/PhoenixmlDb.LanguageServer</_LspSrc>
     </PropertyGroup>
-    <!-- LSP servers are multi-target (net8.0;net10.0); -f must match the editor's TFM
-         (net10.0 via Directory.Build.props), otherwise publish errors with NETSDK1129. -->
     <Exec
-      Condition="Exists('$(_XQueryLspSrc)') And !Exists('$(_LspToolsDir)/phoenixmldb-xquery-lsp')"
-      Command="dotnet publish &quot;$(_XQueryLspSrc)&quot; -c Release -f net10.0 -o &quot;$(_LspToolsDir)&quot;"
-      ContinueOnError="true" />
-    <Exec
-      Condition="Exists('$(_XsltLspSrc)') And !Exists('$(_LspToolsDir)/phoenixmldb-xslt-lsp')"
-      Command="dotnet publish &quot;$(_XsltLspSrc)&quot; -c Release -f net10.0 -o &quot;$(_LspToolsDir)&quot;"
+      Condition="Exists('$(_LspSrc)') And !Exists('$(_LspToolsDir)/phoenixml-lsp')"
+      Command="dotnet publish &quot;$(_LspSrc)&quot; -c Release -o &quot;$(_LspToolsDir)&quot;"
       ContinueOnError="true" />
   </Target>
 </Project>

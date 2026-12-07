@@ -5,9 +5,9 @@ namespace Phoenixml.Workbench.Lsp;
 
 /// <summary>
 /// Maps a <see cref="DocumentKind"/> to the on-disk path of its LSP server binary.
-/// Convention: <c>&lt;rootDir&gt;/tools/phoenixmldb-{kind}-lsp</c>. The binaries are
-/// produced by <c>dotnet publish</c> of the LanguageServer projects into the editor's
-/// <c>AppContext.BaseDirectory/tools</c>.
+/// Both XQuery and XSLT are served by the unified <c>&lt;rootDir&gt;/tools/phoenixml-lsp</c>,
+/// produced by <c>dotnet publish</c> of the monorepo's <c>PhoenixmlDb.LanguageServer</c> into the
+/// editor's <c>AppContext.BaseDirectory/tools</c>.
 /// </summary>
 public sealed class LspServerRegistry
 {
@@ -23,8 +23,7 @@ public sealed class LspServerRegistry
     /// <summary>Returns the absolute path for <paramref name="kind"/>'s server binary, or null if unsupported.</summary>
     public string? PathFor(DocumentKind kind) => kind switch
     {
-        DocumentKind.XQuery => Path.Combine(_rootDir, "tools", "phoenixmldb-xquery-lsp"),
-        DocumentKind.Xslt => Path.Combine(_rootDir, "tools", "phoenixmldb-xslt-lsp"),
+        DocumentKind.XQuery or DocumentKind.Xslt => Path.Combine(_rootDir, "tools", "phoenixml-lsp"),
         _ => null,
     };
 }
