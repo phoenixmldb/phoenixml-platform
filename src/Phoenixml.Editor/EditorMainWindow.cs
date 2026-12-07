@@ -1006,6 +1006,37 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// against the active document, and displays the result in a modal report window.
     /// Dual-pane side-by-side view deferred to Plan 24.
     /// </summary>
+    /// <summary>
+    /// Resolves <c>xi:include</c> elements in the active document and opens the result in a new
+    /// unsaved tab; the source document is left untouched.
+    /// </summary>
+    internal void ExpandXIncludes()
+    {
+        if (_state.ActiveDocument is not XmlDocument doc)
+        {
+            NotifyAction("Expand XIncludes: no active XML document");
+            return;
+        }
+
+        var xml = doc.SerializeToString();
+        if (!Phoenixml.Platform.Editor.Xml.XInclude.XIncludeExpander.ContainsIncludes(xml))
+        {
+            NotifyAction("Expand XIncludes: document has no xi:include elements");
+            return;
+        }
+
+        var result = Phoenixml.Platform.Editor.Xml.XInclude.XIncludeExpander.Expand(xml, doc.Source);
+        if (result.Xml is null)
+        {
+            NotifyAction($"Expand XIncludes failed: {result.Error}");
+            return;
+        }
+
+        var name = System.IO.Path.GetFileNameWithoutExtension(doc.DisplayName) + "-expanded.xml";
+        _state.OpenDocument(XmlDocument.CreateUnsaved(name, result.Xml));
+        NotifyAction($"Expanded {result.IncludeCount} xi:include element(s)");
+    }
+
     internal async Task CompareWithFileAsync()
     {
         if (_state.ActiveDocument is not XmlDocument left)
