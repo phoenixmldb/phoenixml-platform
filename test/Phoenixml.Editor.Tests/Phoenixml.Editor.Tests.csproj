@@ -8,6 +8,8 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="StreamJsonRpc" />
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Headless.XUnit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Phoenixml.Editor/Phoenixml.Editor.csproj" />
