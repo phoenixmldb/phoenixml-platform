@@ -100,6 +100,8 @@ public sealed class EditorSettingsStore
             RecentFiles = _settings.RecentFiles,
             PerDocumentSchema = _settings.PerDocumentSchema,
             ExplorerWidth = width,
+            ColorizeNodes = _settings.ColorizeNodes,
+            TreeFontSize = _settings.TreeFontSize,
         };
         Changed?.Invoke();
         _ = SaveAsync();            // fire-and-forget
@@ -137,9 +139,35 @@ public sealed class EditorSettingsStore
             RecentFiles = _settings.RecentFiles,
             PerDocumentSchema = fresh,
             ExplorerWidth = _settings.ExplorerWidth,
+            ColorizeNodes = _settings.ColorizeNodes,
+            TreeFontSize = _settings.TreeFontSize,
         };
         Changed?.Invoke();
         _ = SaveAsync();  // fire-and-forget; SemaphoreSlim from earlier serializes saves
+    }
+
+    /// <summary>
+    /// Updates the tree appearance options. A font size outside 0 or 8-32 is clamped
+    /// (0 means the theme default). No-op when nothing changes.
+    /// </summary>
+    /// <param name="colorizeNodes">Whether node labels are coloured by kind.</param>
+    /// <param name="treeFontSize">Font size in points, or 0 for the theme default.</param>
+    public void SetAppearance(bool colorizeNodes, double treeFontSize)
+    {
+        var size = treeFontSize <= 0 ? 0 : Math.Clamp(treeFontSize, 8, 32);
+        if (colorizeNodes == _settings.ColorizeNodes && Math.Abs(size - _settings.TreeFontSize) < 0.01)
+            return;
+
+        _settings = new EditorSettings
+        {
+            RecentFiles = _settings.RecentFiles,
+            PerDocumentSchema = _settings.PerDocumentSchema,
+            ExplorerWidth = _settings.ExplorerWidth,
+            ColorizeNodes = colorizeNodes,
+            TreeFontSize = size,
+        };
+        Changed?.Invoke();
+        _ = SaveAsync();
     }
 
     /// <summary>

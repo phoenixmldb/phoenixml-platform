@@ -111,6 +111,24 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// </summary>
     internal Phoenixml.Workbench.Shell.IShellHost ShellHost { get; private set; } = null!;
 
+    internal async Task ShowOptionsAsync()
+    {
+        if (TopLevel.GetTopLevel(_window) is Window owner)
+            await Phoenixml.Editor.Menus.OptionsDialog.ShowAsync(owner, Settings);
+    }
+
+    private void ApplyAppearance()
+    {
+        void Apply()
+        {
+            NodeColorPalette.Enabled = Settings.Settings.ColorizeNodes;
+            NodeColorPalette.FontSize = Settings.Settings.TreeFontSize;
+        }
+
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) Apply();
+        else Avalonia.Threading.Dispatcher.UIThread.Post(Apply);
+    }
+
     /// <summary>Initializes a new <see cref="EditorMainWindow"/>.</summary>
     public EditorMainWindow()
     {
@@ -120,6 +138,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
 
         // Start loading persisted settings in the background. The Recent Files menu
         // subscribes to Settings.Changed and will rebuild once the load completes.
+        Settings.Changed += ApplyAppearance;
         _ = Settings.LoadAsync(CancellationToken.None);
 
         _validation = new EditorValidationService(new SchemaResolver(Settings, _schemaCache));
