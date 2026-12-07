@@ -14,12 +14,18 @@ namespace Phoenixml.Platform.Editor.Xml.Transform;
 /// <param name="Extension">File extension suited to the result's output method, with the dot.</param>
 /// <param name="Error">The failure message, or <see langword="null"/> on success.</param>
 /// <param name="Messages"><c>xsl:message</c> output, in order.</param>
+/// <param name="SecondaryDocuments">Serialized <c>xsl:result-document</c> outputs, keyed by their <c>href</c>.</param>
 public sealed record XsltTransformResult(
     string Output,
     string Extension,
     string? Error,
-    IReadOnlyList<string> Messages)
+    IReadOnlyList<string> Messages,
+    IReadOnlyDictionary<string, string>? SecondaryDocuments = null)
 {
+    /// <summary>The <c>xsl:result-document</c> outputs; empty when the stylesheet produced none.</summary>
+    public IReadOnlyDictionary<string, string> Secondary { get; } =
+        SecondaryDocuments ?? new Dictionary<string, string>();
+
     /// <summary>True when the transformation completed.</summary>
     public bool Success => Error is null;
 }
@@ -55,7 +61,8 @@ public static class XsltTransformService
             await transformer.LoadStylesheetAsync(stylesheetText, stylesheetUri).ConfigureAwait(false);
             if (sourceUri is not null) transformer.SetSourceDocumentUri(sourceUri);
             var output = await transformer.TransformAsync(sourceXml, ct).ConfigureAwait(false);
-            return new XsltTransformResult(output, ExtensionFor(stylesheetText), null, messages);
+            return new XsltTransformResult(output, ExtensionFor(stylesheetText), null, messages,
+                new Dictionary<string, string>(transformer.SecondaryResultDocuments));
         }
         catch (XsltException ex)
         {
