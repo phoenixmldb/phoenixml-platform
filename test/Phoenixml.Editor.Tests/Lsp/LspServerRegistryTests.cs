@@ -7,22 +7,15 @@ namespace Phoenixml.Editor.Tests.Lsp;
 
 public class LspServerRegistryTests
 {
-    [Fact]
-    public void ResolvesXQueryBinaryByDocumentKind()
+    [Theory]
+    [InlineData(DocumentKind.XQuery)]
+    [InlineData(DocumentKind.Xslt)]
+    public void XQueryAndXsltShareTheUnifiedServer(DocumentKind kind)
     {
         var reg = new LspServerRegistry(rootDir: Path.Combine("opt", "phoenixml"));
-        var path = reg.PathFor(DocumentKind.XQuery);
+        var path = reg.PathFor(kind);
         Assert.NotNull(path);
-        Assert.EndsWith(Path.Combine("tools", "phoenixmldb-xquery-lsp"), path, System.StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ResolvesXsltBinaryByDocumentKind()
-    {
-        var reg = new LspServerRegistry(rootDir: Path.Combine("opt", "phoenixml"));
-        var path = reg.PathFor(DocumentKind.Xslt);
-        Assert.NotNull(path);
-        Assert.EndsWith(Path.Combine("tools", "phoenixmldb-xslt-lsp"), path, System.StringComparison.Ordinal);
+        Assert.EndsWith(Path.Combine("tools", "phoenixml-lsp"), path, System.StringComparison.Ordinal);
     }
 
     [Fact]
