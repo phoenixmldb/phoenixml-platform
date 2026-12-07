@@ -32,10 +32,13 @@ internal static class EditMenu
         };
         redoItem.Click += (_, _) => RedoCommand.Execute(window.State);
 
+        var optionsItem = new MenuItem { Header = "_Options..." };
+        optionsItem.Click += async (_, _) => await window.ShowOptionsAsync();
+
         return new MenuItem
         {
             Header = "_Edit",
-            ItemsSource = new object[] { undoItem, redoItem },
+            ItemsSource = new object[] { undoItem, redoItem, new Separator(), optionsItem },
         };
     }
 }
