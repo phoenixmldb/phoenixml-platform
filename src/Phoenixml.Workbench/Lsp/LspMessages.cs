@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Phoenixml.Workbench.Lsp;
@@ -53,14 +56,15 @@ public sealed record LspTextDocumentPositionParams(
 
 public sealed record LspCompletionItem(
     [property: JsonPropertyName("label")] string Label,
-    [property: JsonPropertyName("kind")] int Kind);
+    [property: JsonPropertyName("kind")] int Kind = 0);
 
+[JsonConverter(typeof(LspCompletionListConverter))]
 public sealed record LspCompletionList(
     [property: JsonPropertyName("isIncomplete")] bool IsIncomplete,
     [property: JsonPropertyName("items")] LspCompletionItem[] Items);
 
 public sealed record LspHover(
-    [property: JsonPropertyName("contents")] string? Contents);
+    [property: JsonPropertyName("contents"), JsonConverter(typeof(LspMarkupTextConverter))] string? Contents);
 
 // Plan 28 additions
 public sealed record LspDocumentSymbolParams(
@@ -78,7 +82,7 @@ public sealed record LspLocation(
 
 public sealed record LspSignatureInformation(
     [property: JsonPropertyName("label")] string Label,
-    [property: JsonPropertyName("documentation")] string? Documentation);
+    [property: JsonPropertyName("documentation"), JsonConverter(typeof(LspMarkupTextConverter))] string? Documentation);
 
 public sealed record LspSignatureHelp(
     [property: JsonPropertyName("signatures")] LspSignatureInformation[] Signatures,
@@ -92,3 +96,76 @@ public sealed record LspReferenceParams(
     [property: JsonPropertyName("textDocument")] LspTextDocumentIdentifier TextDocument,
     [property: JsonPropertyName("position")] LspPosition Position,
     [property: JsonPropertyName("context")] LspReferenceContext Context);
+
+/// <summary>
+/// Reads LSP's "string | MarkedString | MarkupContent | array of those" text shape into plain text.
+/// </summary>
+public sealed class LspMarkupTextConverter : JsonConverter<string?>
+{
+    /// <inheritdoc/>
+    public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var doc = JsonDocument.ParseValue(ref reader);
+        return Flatten(doc.RootElement);
+    }
+
+    /// <inheritdoc/>
+    public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteStringValue(value);
+    }
+
+    private static string? Flatten(JsonElement e) => e.ValueKind switch
+    {
+        JsonValueKind.String => e.GetString(),
+        JsonValueKind.Object when e.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.String => v.GetString(),
+        JsonValueKind.Array => string.Join("\n\n", e.EnumerateArray().Select(Flatten).Where(t => !string.IsNullOrEmpty(t))),
+        _ => null,
+    };
+}
+
+/// <summary>Accepts both <c>CompletionList</c> and a bare <c>CompletionItem[]</c> result.</summary>
+public sealed class LspCompletionListConverter : JsonConverter<LspCompletionList>
+{
+    /// <inheritdoc/>
+    public override LspCompletionList? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var doc = JsonDocument.ParseValue(ref reader);
+        var root = doc.RootElement;
+        var incomplete = false;
+        var itemsElement = root;
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            incomplete = root.TryGetProperty("isIncomplete", out var inc) && inc.ValueKind == JsonValueKind.True;
+            if (!root.TryGetProperty("items", out itemsElement)) return new LspCompletionList(incomplete, []);
+        }
+        if (itemsElement.ValueKind != JsonValueKind.Array) return new LspCompletionList(incomplete, []);
+        var items = itemsElement.EnumerateArray()
+            .Where(i => i.TryGetProperty("label", out var l) && l.ValueKind == JsonValueKind.String)
+            .Select(i => new LspCompletionItem(
+                i.GetProperty("label").GetString()!,
+                i.TryGetProperty("kind", out var k) && k.ValueKind == JsonValueKind.Number ? k.GetInt32() : 0))
+            .ToArray();
+        return new LspCompletionList(incomplete, items);
+    }
+
+    /// <inheritdoc/>
+    public override void Write(Utf8JsonWriter writer, LspCompletionList value, JsonSerializerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteStartObject();
+        writer.WriteBoolean("isIncomplete", value.IsIncomplete);
+        writer.WriteStartArray("items");
+        foreach (var i in value.Items)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("label", i.Label);
+            writer.WriteNumber("kind", i.Kind);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+}
