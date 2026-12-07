@@ -22,13 +22,13 @@ public class LspClientTests
         public int LastDidOpenVersion { get; private set; }
         public string? LastDidChangeText { get; private set; }
 
-        [JsonRpcMethod("initialize")]
+        [JsonRpcMethod("initialize", UseSingleObjectParameterDeserialization = true)]
         public object Initialize(object? _) => new { capabilities = new { textDocumentSync = 1 } };
 
-        [JsonRpcMethod("initialized")]
+        [JsonRpcMethod("initialized", UseSingleObjectParameterDeserialization = true)]
         public void Initialized(object? _) { }
 
-        [JsonRpcMethod("textDocument/didOpen")]
+        [JsonRpcMethod("textDocument/didOpen", UseSingleObjectParameterDeserialization = true)]
         public async Task DidOpen(LspDidOpenTextDocumentParams p)
         {
             LastDidOpenUri = p.TextDocument.Uri;
@@ -36,7 +36,7 @@ public class LspClientTests
             // Echo back a diagnostic so the client can verify the receive path.
             if (Rpc is not null)
             {
-                await Rpc.NotifyAsync("textDocument/publishDiagnostics",
+                await Rpc.NotifyWithParameterObjectAsync("textDocument/publishDiagnostics",
                     new LspPublishDiagnosticsParams(p.TextDocument.Uri,
                         [new LspDiagnostic(
                             new LspRange(new LspPosition(0, 0), new LspPosition(0, 1)),
@@ -45,7 +45,7 @@ public class LspClientTests
             }
         }
 
-        [JsonRpcMethod("textDocument/didChange")]
+        [JsonRpcMethod("textDocument/didChange", UseSingleObjectParameterDeserialization = true)]
         public void DidChange(LspDidChangeTextDocumentParams p)
         {
             LastDidChangeText = p.ContentChanges.Length > 0

@@ -20,20 +20,20 @@ public class LspSessionTests
         public int LastDidOpenVersion { get; private set; }
         public int LastDidChangeVersion { get; private set; }
 
-        [JsonRpcMethod("initialize")]
+        [JsonRpcMethod("initialize", UseSingleObjectParameterDeserialization = true)]
         public object Initialize(object? _) => new { capabilities = new { textDocumentSync = 1 } };
 
-        [JsonRpcMethod("initialized")]
+        [JsonRpcMethod("initialized", UseSingleObjectParameterDeserialization = true)]
         public void Initialized(object? _) { }
 
-        [JsonRpcMethod("textDocument/didOpen")]
+        [JsonRpcMethod("textDocument/didOpen", UseSingleObjectParameterDeserialization = true)]
         public async Task DidOpen(LspDidOpenTextDocumentParams p)
         {
             LastDidOpenUri = p.TextDocument.Uri;
             LastDidOpenVersion = p.TextDocument.Version;
             if (Rpc is not null)
             {
-                await Rpc.NotifyAsync("textDocument/publishDiagnostics",
+                await Rpc.NotifyWithParameterObjectAsync("textDocument/publishDiagnostics",
                     new LspPublishDiagnosticsParams(p.TextDocument.Uri,
                         [new LspDiagnostic(
                             new LspRange(new LspPosition(0, 0), new LspPosition(0, 1)),
@@ -42,7 +42,7 @@ public class LspSessionTests
             }
         }
 
-        [JsonRpcMethod("textDocument/didChange")]
+        [JsonRpcMethod("textDocument/didChange", UseSingleObjectParameterDeserialization = true)]
         public void DidChange(LspDidChangeTextDocumentParams p)
         {
             LastDidChangeVersion = p.TextDocument.Version;

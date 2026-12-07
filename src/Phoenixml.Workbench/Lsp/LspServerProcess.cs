@@ -32,7 +32,9 @@ public sealed class LspServerProcess : IDisposable
             EnableRaisingEvents = true,
         };
         _proc.Exited += (_, _) => Exited?.Invoke(this, EventArgs.Empty);
+        _proc.ErrorDataReceived += static (_, _) => { }; // drain so a full stderr pipe never blocks the server
         _proc.Start();
+        _proc.BeginErrorReadLine();
     }
 
 #pragma warning disable CA1003

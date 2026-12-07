@@ -38,7 +38,7 @@ public sealed class LspClient : IAsyncDisposable
 #pragma warning restore CA1003
 
     /// <summary>Invoked by the server via JSON-RPC notification.</summary>
-    [JsonRpcMethod("textDocument/publishDiagnostics")]
+    [JsonRpcMethod("textDocument/publishDiagnostics", UseSingleObjectParameterDeserialization = true)]
     public void OnPublishDiagnostics(LspPublishDiagnosticsParams p)
     {
         DiagnosticsReceived?.Invoke(this, p);
@@ -46,18 +46,18 @@ public sealed class LspClient : IAsyncDisposable
 
     /// <summary>Performs the <c>initialize</c> handshake.</summary>
     public Task InitializeAsync() =>
-        _rpc.InvokeAsync<object>("initialize", new { processId = 0, rootUri = (string?)null, capabilities = new { } });
+        _rpc.InvokeWithParameterObjectAsync<object>("initialize", new { processId = Environment.ProcessId, rootUri = (string?)null, capabilities = new { } });
 
     /// <summary>Sends the <c>initialized</c> notification after <see cref="InitializeAsync"/>.</summary>
     public Task NotifyInitializedAsync() =>
-        _rpc.NotifyAsync("initialized", new { });
+        _rpc.NotifyWithParameterObjectAsync("initialized", new { });
 
     /// <summary>Notifies the server that a document has been opened.</summary>
     public Task NotifyDidOpenAsync(string uri, string languageId, int version, string text)
     {
         var p = new LspDidOpenTextDocumentParams(
             new LspTextDocumentItem(uri, languageId, version, text));
-        return _rpc.NotifyAsync("textDocument/didOpen", p);
+        return _rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", p);
     }
 
     /// <summary>Notifies the server that a document's text has been replaced.</summary>
@@ -66,45 +66,45 @@ public sealed class LspClient : IAsyncDisposable
         var p = new LspDidChangeTextDocumentParams(
             new LspVersionedTextDocumentIdentifier(uri, version),
             [new LspTextDocumentContentChangeEvent(text)]);
-        return _rpc.NotifyAsync("textDocument/didChange", p);
+        return _rpc.NotifyWithParameterObjectAsync("textDocument/didChange", p);
     }
 
     /// <summary>Requests completion items at <paramref name="line"/>/<paramref name="character"/>.</summary>
     public Task<LspCompletionList?> RequestCompletionAsync(string uri, int line, int character) =>
-        _rpc.InvokeAsync<LspCompletionList?>("textDocument/completion",
+        _rpc.InvokeWithParameterObjectAsync<LspCompletionList?>("textDocument/completion",
             new LspTextDocumentPositionParams(
                 new LspTextDocumentIdentifier(uri),
                 new LspPosition(line, character)));
 
     /// <summary>Requests hover info at <paramref name="line"/>/<paramref name="character"/>.</summary>
     public Task<LspHover?> RequestHoverAsync(string uri, int line, int character) =>
-        _rpc.InvokeAsync<LspHover?>("textDocument/hover",
+        _rpc.InvokeWithParameterObjectAsync<LspHover?>("textDocument/hover",
             new LspTextDocumentPositionParams(
                 new LspTextDocumentIdentifier(uri),
                 new LspPosition(line, character)));
 
     /// <summary>Requests the document's symbol list (Plan 28).</summary>
     public Task<LspDocumentSymbol[]?> RequestDocumentSymbolsAsync(string uri) =>
-        _rpc.InvokeAsync<LspDocumentSymbol[]?>("textDocument/documentSymbol",
+        _rpc.InvokeWithParameterObjectAsync<LspDocumentSymbol[]?>("textDocument/documentSymbol",
             new LspDocumentSymbolParams(new LspTextDocumentIdentifier(uri)));
 
     /// <summary>Requests signature info at the given position (Plan 28).</summary>
     public Task<LspSignatureHelp?> RequestSignatureHelpAsync(string uri, int line, int character) =>
-        _rpc.InvokeAsync<LspSignatureHelp?>("textDocument/signatureHelp",
+        _rpc.InvokeWithParameterObjectAsync<LspSignatureHelp?>("textDocument/signatureHelp",
             new LspTextDocumentPositionParams(
                 new LspTextDocumentIdentifier(uri),
                 new LspPosition(line, character)));
 
     /// <summary>Requests the definition location for the symbol at the given position (Plan 28).</summary>
     public Task<LspLocation?> RequestDefinitionAsync(string uri, int line, int character) =>
-        _rpc.InvokeAsync<LspLocation?>("textDocument/definition",
+        _rpc.InvokeWithParameterObjectAsync<LspLocation?>("textDocument/definition",
             new LspTextDocumentPositionParams(
                 new LspTextDocumentIdentifier(uri),
                 new LspPosition(line, character)));
 
     /// <summary>Requests all reference locations for the symbol at the given position (Plan 29).</summary>
     public Task<LspLocation[]?> RequestReferencesAsync(string uri, int line, int character) =>
-        _rpc.InvokeAsync<LspLocation[]?>("textDocument/references",
+        _rpc.InvokeWithParameterObjectAsync<LspLocation[]?>("textDocument/references",
             new LspReferenceParams(
                 new LspTextDocumentIdentifier(uri),
                 new LspPosition(line, character),
