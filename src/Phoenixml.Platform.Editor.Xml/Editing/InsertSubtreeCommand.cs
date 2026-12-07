@@ -37,6 +37,8 @@ public sealed class InsertSubtreeCommand : PlatformEditorCommand
     private readonly XmlDocument _document;
     private readonly NodeId _parentId;
     private readonly string _xml;
+    private readonly NodeId? _insertAfter;
+    private readonly string _description;
 
     // Allocated on first Apply; reused on subsequent Apply (redo) calls.
     private NodeId _insertedRootId;
@@ -55,16 +57,34 @@ public sealed class InsertSubtreeCommand : PlatformEditorCommand
     /// <param name="xml">Well-formed XML text. The document element becomes the inserted subtree root.</param>
     /// <exception cref="ArgumentNullException"><paramref name="document"/> or <paramref name="xml"/> is <see langword="null"/>.</exception>
     public InsertSubtreeCommand(XmlDocument document, NodeId parentId, string xml)
+        : this(document, parentId, xml, insertAfter: null, description: "Paste subtree")
+    {
+    }
+
+    /// <summary>
+    /// Initializes a command that places the subtree directly after an existing child of
+    /// <paramref name="parentId"/> instead of at the end.
+    /// </summary>
+    /// <param name="document">The document whose node store will be mutated.</param>
+    /// <param name="parentId">The parent element to insert into.</param>
+    /// <param name="xml">Well-formed XML text. The document element becomes the inserted subtree root.</param>
+    /// <param name="insertAfter">The child to insert after, or <see langword="null"/> to append.
+    /// When it is not a child of the parent at apply time, the subtree is appended.</param>
+    /// <param name="description">Undo/redo description.</param>
+    public InsertSubtreeCommand(XmlDocument document, NodeId parentId, string xml, NodeId? insertAfter, string description)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(xml);
+        ArgumentNullException.ThrowIfNull(description);
         _document = document;
         _parentId = parentId;
         _xml = xml;
+        _insertAfter = insertAfter;
+        _description = description;
     }
 
     /// <inheritdoc/>
-    public string Description => "Paste subtree";
+    public string Description => _description;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -110,7 +130,9 @@ public sealed class InsertSubtreeCommand : PlatformEditorCommand
         // Subsequent Apply (redo): _insertedRootId is already set and the subtree is still
         // in _byId (Revert leaves orphans; Compact-on-Save won't evict while we're referenced).
 
-        var newChildren = new List<NodeId>(parent.Children) { _insertedRootId };
+        var newChildren = new List<NodeId>(parent.Children);
+        var afterIndex = _insertAfter is { } after ? newChildren.IndexOf(after) : -1;
+        newChildren.Insert(afterIndex >= 0 ? afterIndex + 1 : newChildren.Count, _insertedRootId);
         var updatedParent = WithChildren(parent, newChildren.ToImmutableArray());
         _document.ReplaceNode(_parentId, updatedParent);
     }
