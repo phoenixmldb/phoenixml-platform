@@ -119,6 +119,27 @@ public sealed class EditorSettingsStoreTests : IDisposable
     // -----------------------------------------------------------------------
 
     [Fact]
+    public void SetAppearanceStoresClampsAndSurvivesOtherUpdates()
+    {
+        var store = new EditorSettingsStore(TempPath("appearance"));
+        var changeCount = 0;
+        store.Changed += () => changeCount++;
+
+        store.SetAppearance(colorizeNodes: false, treeFontSize: 100);
+        store.UpdateExplorerWidth(400);
+
+        Assert.False(store.Settings.ColorizeNodes);
+        Assert.Equal(32, store.Settings.TreeFontSize);
+        Assert.Equal(2, changeCount);
+
+        store.SetAppearance(colorizeNodes: false, treeFontSize: 100);
+        Assert.Equal(2, changeCount);
+
+        store.SetAppearance(colorizeNodes: true, treeFontSize: -3);
+        Assert.Equal(0, store.Settings.TreeFontSize);
+    }
+
+    [Fact]
     public void UpdateExplorerWidthChangesSettingsAndFiresChanged()
     {
         var store = new EditorSettingsStore(TempPath("ew-change"));

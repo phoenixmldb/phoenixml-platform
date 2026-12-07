@@ -671,6 +671,9 @@ public sealed partial class NodeListView : UserControl
         var host = this.FindControl<ListBox>("RowsHost");
         if (host is null) return;
 
+        if (NodeColorPalette.FontSize > 0) host.FontSize = NodeColorPalette.FontSize;
+        else host.ClearValue(TemplatedControl.FontSizeProperty);
+
         // Preserve current selection so refreshes (e.g. after rename) don't lose focus.
         var selectedId = SelectedNode?.Id;
 

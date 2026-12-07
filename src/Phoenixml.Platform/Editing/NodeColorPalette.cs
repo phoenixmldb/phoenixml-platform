@@ -32,7 +32,21 @@ public static class NodeColorPalette
         }
     }
 
-    /// <summary>Raised when <see cref="Enabled"/> changes.</summary>
+    private static double s_fontSize;
+
+    /// <summary>Tree view font size in points; 0 keeps the theme default.</summary>
+    public static double FontSize
+    {
+        get => s_fontSize;
+        set
+        {
+            if (Math.Abs(s_fontSize - value) < 0.01) return;
+            s_fontSize = value;
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Raised when <see cref="Enabled"/> or <see cref="FontSize"/> changes.</summary>
     public static event EventHandler? Changed;
 
     /// <summary>

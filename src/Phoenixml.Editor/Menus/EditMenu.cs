@@ -39,10 +39,13 @@ internal static class EditMenu
         };
         duplicateItem.Click += (_, _) => window.DuplicateSelection();
 
+        var optionsItem = new MenuItem { Header = "_Options..." };
+        optionsItem.Click += async (_, _) => await window.ShowOptionsAsync();
+
         return new MenuItem
         {
             Header = "_Edit",
-            ItemsSource = new object[] { undoItem, redoItem, new Separator(), duplicateItem },
+            ItemsSource = new object[] { undoItem, redoItem, new Separator(), duplicateItem, optionsItem },
         };
     }
 }
