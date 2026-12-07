@@ -1080,21 +1080,16 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             return;
         }
 
-        var topLevel = TopLevel.GetTopLevel(_window);
-        if (topLevel is null) return;
-
-        var files = await topLevel.StorageProvider.OpenFilePickerAsync(
-            new Avalonia.Platform.Storage.FilePickerOpenOptions
-            {
-                Title = "Compare with…",
-                AllowMultiple = false,
-            });
-        if (files.Count == 0) return;
+        var path = await FileDialog.OpenFileAsync(
+            "Compare with…",
+            [new Phoenixml.Workbench.IO.FileFilter("XML files", ["*.xml", "*.xsl", "*.xslt", "*.xsd", "*.xhtml"]), new Phoenixml.Workbench.IO.FileFilter("All files", ["*"])],
+            CancellationToken.None);
+        if (path is null) return;
 
         XmlDocument right;
         try
         {
-            right = await XmlDocument.LoadAsync(files[0].Path.LocalPath, CancellationToken.None);
+            right = await XmlDocument.LoadAsync(path, CancellationToken.None);
         }
         catch (System.Xml.XmlException ex)
         {
