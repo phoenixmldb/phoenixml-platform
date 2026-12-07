@@ -46,4 +46,27 @@ public class TextDocumentTests
         Assert.Equal(DocumentKind.Xslt, TextDocument.KindFromExtension("/x/y.xslt"));
         Assert.Equal(DocumentKind.Unknown, TextDocument.KindFromExtension("/x/y.unknown"));
     }
+
+    [Fact]
+    public async System.Threading.Tasks.Task SaveAsWritesFileAndAdoptsItAsSource()
+    {
+        var doc = TextDocument.CreateUnsaved("result.xml", DocumentKind.Xml, "<a/>");
+        Assert.True(doc.IsDirty);
+        Assert.Null(doc.Source);
+
+        var path = Path.Combine(Path.GetTempPath(), $"phx-{Guid.NewGuid():N}.xml");
+        try
+        {
+            await doc.SaveAsAsync(new Uri(path), CancellationToken.None);
+
+            Assert.Equal("<a/>", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+            Assert.False(doc.IsDirty);
+            Assert.Equal(new Uri(path), doc.Source);
+            Assert.Equal(Path.GetFileName(path), doc.DisplayName);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

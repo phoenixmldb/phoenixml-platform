@@ -1,0 +1,141 @@
+using System.IO;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Phoenixml.Platform.Abstractions.Documents;
+using Phoenixml.Platform.Editor.Text;
+using Phoenixml.Platform.Editor.Xml;
+using Phoenixml.Platform.Editor.Xml.Transform;
+using Phoenixml.Workbench.IO;
+
+namespace Phoenixml.Editor.Menus;
+
+/// <summary>
+/// Builds the <c>Transform</c> menu and runs XSLT stylesheets over the active document.
+/// The result opens in a new unsaved tab.
+/// </summary>
+internal static class TransformMenu
+{
+    private static readonly FileFilter[] s_xslFilters =
+    [
+        new FileFilter("XSLT", ["*.xsl", "*.xslt"]),
+        new FileFilter("All files", ["*.*"]),
+    ];
+
+    private static readonly FileFilter[] s_xmlFilters =
+    [
+        new FileFilter("XML files", ["*.xml", "*.xsd", "*.xhtml"]),
+        new FileFilter("All files", ["*.*"]),
+    ];
+
+    private static string? s_lastStylesheetPath;
+
+    /// <summary>Creates the <c>_Transform</c> menu.</summary>
+    /// <param name="window">The editor window.</param>
+    /// <returns>The top-level menu item.</returns>
+    public static MenuItem Build(EditorMainWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        var run = new MenuItem { Header = "_Run XSLT..." };
+        run.Click += async (_, _) => await RunAsync(window, reuseLastStylesheet: false);
+
+        var again = new MenuItem
+        {
+            Header = "Run _Last Stylesheet Again",
+            InputGesture = new KeyGesture(Key.F5),
+        };
+        again.Click += async (_, _) => await RunAsync(window, reuseLastStylesheet: true);
+
+        return new MenuItem { Header = "_Transform", ItemsSource = new object[] { run, again } };
+    }
+
+    /// <summary>
+    /// Runs a stylesheet over the active document. With an XML document active, the stylesheet is
+    /// picked from disk; with a stylesheet active, its current text is applied to a picked XML file.
+    /// </summary>
+    internal static async Task RunAsync(EditorMainWindow window, bool reuseLastStylesheet)
+    {
+        var active = window.State.ActiveDocument;
+        string stylesheetText;
+        Uri? stylesheetUri;
+        string sourceXml;
+        Uri? sourceUri;
+        string label;
+
+        if (active is TextDocument { Kind: DocumentKind.Xslt } xsl)
+        {
+            var sourcePath = await window.FileDialog.OpenFileAsync("Choose the XML to transform", s_xmlFilters, CancellationToken.None);
+            if (sourcePath is null) return;
+            try
+            {
+                sourceXml = await File.ReadAllTextAsync(sourcePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                window.NotifyAction($"Transform: cannot read {Path.GetFileName(sourcePath)}: {ex.Message}");
+                return;
+            }
+
+            stylesheetText = xsl.Text;
+            stylesheetUri = xsl.Source;
+            sourceUri = new Uri(sourcePath);
+            label = Path.GetFileNameWithoutExtension(sourcePath);
+        }
+        else if (active is XmlDocument xml)
+        {
+            var path = reuseLastStylesheet ? s_lastStylesheetPath : null;
+            if (path is null)
+            {
+                if (reuseLastStylesheet)
+                {
+                    window.NotifyAction("Transform: no stylesheet has been run yet");
+                    return;
+                }
+
+                path = await window.FileDialog.OpenFileAsync("Choose a stylesheet", s_xslFilters, CancellationToken.None);
+                if (path is null) return;
+            }
+
+            try
+            {
+                stylesheetText = await File.ReadAllTextAsync(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                window.NotifyAction($"Transform: cannot read {Path.GetFileName(path)}: {ex.Message}");
+                return;
+            }
+
+            s_lastStylesheetPath = path;
+            stylesheetUri = new Uri(path);
+            sourceXml = xml.ToXmlString();
+            sourceUri = xml.Source;
+            label = Path.GetFileNameWithoutExtension(xml.DisplayName);
+        }
+        else
+        {
+            window.NotifyAction("Transform: open an XML document or an XSLT stylesheet first");
+            return;
+        }
+
+        window.NotifyAction("Transforming...");
+        var result = await Task.Run(() => XsltTransformService.RunAsync(
+            stylesheetText, stylesheetUri, sourceXml, sourceUri, CancellationToken.None));
+
+        if (!result.Success)
+        {
+            var report = result.Error + (result.Messages.Count > 0
+                ? Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, result.Messages)
+                : string.Empty);
+            window.State.OpenDocument(TextDocument.CreateUnsaved("transform-errors.txt", DocumentKind.Unknown, report));
+            window.NotifyAction("Transform failed - details opened in a new tab");
+            return;
+        }
+
+        var kind = result.Extension is ".xml" or ".xhtml" ? DocumentKind.Xml : DocumentKind.Unknown;
+        window.State.OpenDocument(TextDocument.CreateUnsaved($"{label}-result{result.Extension}", kind, result.Output));
+        window.NotifyAction(result.Messages.Count == 0
+            ? "Transform complete"
+            : $"Transform complete - {result.Messages.Count} message(s): {result.Messages[0]}");
+    }
+}
