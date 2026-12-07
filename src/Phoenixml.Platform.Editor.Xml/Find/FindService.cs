@@ -43,6 +43,51 @@ public sealed class FindService
         return matches;
     }
 
+    /// <summary>
+    /// Finds the first match that is at or after <paramref name="anchorId"/> in document order,
+    /// wrapping to the first match when the anchor lies after every match.
+    /// </summary>
+    /// <param name="doc">The document the matches came from.</param>
+    /// <param name="matches">Matches in document order, as returned by <see cref="Find"/>.</param>
+    /// <param name="anchorId">String form of the node the search started from; unknown ids count as the start.</param>
+    /// <returns>An index into <paramref name="matches"/>, or -1 when there are no matches.</returns>
+    public static int FirstMatchAtOrAfter(XmlDocument doc, IReadOnlyList<NodeId> matches, string? anchorId)
+    {
+        ArgumentNullException.ThrowIfNull(doc);
+        ArgumentNullException.ThrowIfNull(matches);
+        if (matches.Count == 0) return -1;
+        if (string.IsNullOrEmpty(anchorId)) return 0;
+
+        var matchIndex = new Dictionary<NodeId, int>(matches.Count);
+        for (var i = 0; i < matches.Count; i++) matchIndex[matches[i]] = i;
+
+        var reached = false;
+        var found = -1;
+
+        void Visit(NodeId id)
+        {
+            if (found >= 0) return;
+            var node = doc.Resolve(id);
+            if (node is null) return;
+
+            if (!reached && string.Equals(id.ToString(), anchorId, StringComparison.Ordinal)) reached = true;
+            if (reached && matchIndex.TryGetValue(id, out var idx)) { found = idx; return; }
+
+            if (node is XdmElement el)
+            {
+                foreach (var attrId in el.Attributes) Visit(attrId);
+                foreach (var childId in el.Children) Visit(childId);
+            }
+            else if (node is XdmDocument d)
+            {
+                foreach (var childId in d.Children) Visit(childId);
+            }
+        }
+
+        Visit(doc.Root.Id);
+        return found >= 0 ? found : 0;
+    }
+
     private static void Walk(
         XmlDocument doc,
         NodeId id,

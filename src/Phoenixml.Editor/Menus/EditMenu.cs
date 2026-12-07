@@ -5,7 +5,7 @@ using Phoenixml.Workbench.Commands;
 namespace Phoenixml.Editor.Menus;
 
 /// <summary>
-/// Builds the <c>Edit</c> top-level menu item containing Undo and Redo entries.
+/// Builds the <c>Edit</c> top-level menu item containing Undo, Redo and Duplicate entries.
 /// </summary>
 internal static class EditMenu
 {
@@ -32,10 +32,17 @@ internal static class EditMenu
         };
         redoItem.Click += (_, _) => RedoCommand.Execute(window.State);
 
+        var duplicateItem = new MenuItem
+        {
+            Header = "_Duplicate",
+            InputGesture = new KeyGesture(Key.D, KeyModifiers.Control),
+        };
+        duplicateItem.Click += (_, _) => window.DuplicateSelection();
+
         return new MenuItem
         {
             Header = "_Edit",
-            ItemsSource = new object[] { undoItem, redoItem },
+            ItemsSource = new object[] { undoItem, redoItem, new Separator(), duplicateItem },
         };
     }
 }

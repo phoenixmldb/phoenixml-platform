@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PhoenixmlDb.Core;
 using Phoenixml.Workbench.Find;
 using Phoenixml.Platform.Editor.Xml;
+using Phoenixml.Platform.Editor.Xml.Find;
 using Phoenixml.Platform.Editor.Xml.Tree;
 using Xunit;
 using PlatformDocumentId = Phoenixml.Platform.Abstractions.Documents.DocumentId;
@@ -66,6 +67,9 @@ public class FindControllerTests
         /// <summary>The most recent <c>EnsureVisibleAndSelect</c> nodeId argument, or null.</summary>
         public string? LastSelectedNodeId { get; private set; }
 
+        /// <inheritdoc/>
+        public string? SelectedNodeId { get; set; }
+
         /// <summary>How many times <c>HideFindBar</c> was called.</summary>
         public int HideFindBarCallCount { get; private set; }
 
@@ -98,6 +102,26 @@ public class FindControllerTests
     // -------------------------------------------------------------------------
     // Tests
     // -------------------------------------------------------------------------
+
+    [Fact]
+    public void NewSearchStartsAtFirstMatchAfterSelection()
+    {
+        var doc = MakeDoc(LibraryXml);
+        var (controller, host, index) = Make(doc);
+        var titles = FindService.Find(doc, "title", matchCase: true);
+        Assert.Equal(2, titles.Count);
+        host.SelectedNodeId = titles[0].ToString();
+
+        controller.OnQueryChanged("author", matchCase: true);
+        var authors = FindService.Find(doc, "author", matchCase: true);
+        Assert.Equal(authors[0].ToString(), host.LastSelectedNodeId);
+
+        controller.OnClose();
+        host.SelectedNodeId = authors[0].ToString();
+        controller.OnQueryChanged("title", matchCase: true);
+        Assert.Equal(titles[1].ToString(), host.LastSelectedNodeId);
+        Assert.Equal(titles[1], index.Active);
+    }
 
     [Fact]
     public void OnQueryChangedSetsActiveToFirstMatch()
