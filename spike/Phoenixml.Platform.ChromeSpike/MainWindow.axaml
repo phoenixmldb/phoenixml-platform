@@ -5,7 +5,7 @@
         Width="900" Height="600"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"
-        SystemDecorations="Full"
+        WindowDecorations="Full"
         Background="#1E1E1E">
     <Grid RowDefinitions="32,*,28">
         <Border Grid.Row="0" Background="#252525" PointerPressed="TitleBar_PointerPressed">

@@ -51,6 +51,7 @@ public sealed partial class NodeListView : UserControl
     // Drag-source state.
     private NodeRowViewModel? _pendingDragRow;
     private Point _pendingDragOrigin;
+    private PointerPressedEventArgs? _pendingDragPress;
     private bool _dragInProgress;
 
     // Row currently painted with a drop indicator. Cleared in OnRowDragLeave / after Drop.
@@ -107,6 +108,7 @@ public sealed partial class NodeListView : UserControl
 
             _pendingDragRow = rv;
             _pendingDragOrigin = e.GetPosition(this);
+            _pendingDragPress = e;
         }
     }
 
@@ -127,7 +129,10 @@ public sealed partial class NodeListView : UserControl
 
         // Threshold crossed — start a real drag. Capture row for clean-up after the async call.
         var dragRow = _pendingDragRow;
+        var press = _pendingDragPress;
         _pendingDragRow = null;
+        _pendingDragPress = null;
+        if (press is null) return;
         _dragInProgress = true;
         dragRow.RowOpacity = 0.5;
 
@@ -138,10 +143,10 @@ public sealed partial class NodeListView : UserControl
 
         // Fire and forget — Avalonia's DoDragDropAsync is async but the result (drop effect) is
         // delivered through the DropEvent on the target. We only need to clean up source-side state.
-        _ = StartDragAsync(dragRow, data, e);
+        _ = StartDragAsync(dragRow, data, press);
     }
 
-    private async System.Threading.Tasks.Task StartDragAsync(NodeRowViewModel dragRow, DataTransfer data, PointerEventArgs e)
+    private async System.Threading.Tasks.Task StartDragAsync(NodeRowViewModel dragRow, DataTransfer data, PointerPressedEventArgs e)
     {
         var ghostPopup = this.FindControl<Avalonia.Controls.Primitives.Popup>("DragGhostPopup");
         var ghostText = this.FindControl<TextBlock>("DragGhostText");
