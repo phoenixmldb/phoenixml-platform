@@ -16,6 +16,9 @@ namespace Phoenixml.Editor.Tests.Ui;
 public class EditorWindowSmokeTests
 {
     private static async Task<EditorMainWindow> LaunchWithAsync(string xml)
+        => (await LaunchFileAsync(xml).ConfigureAwait(true)).Editor;
+
+    private static async Task<(EditorMainWindow Editor, string Path)> LaunchFileAsync(string xml)
     {
         var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
         await File.WriteAllTextAsync(path, xml, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -29,7 +32,7 @@ public class EditorWindowSmokeTests
         }
 
         Dispatcher.UIThread.RunJobs();
-        return editor;
+        return (editor, path);
     }
 
     [AvaloniaFact]
@@ -197,9 +200,9 @@ public class EditorWindowSmokeTests
         Assert.Empty(editor.Window.OwnedWindows);
     }
 
-    private static async Task<(EditorMainWindow Editor, Window Dialog)> CloseDirtyWindowAsync()
+    private static async Task<(EditorMainWindow Editor, Window Dialog, string Path)> CloseDirtyWindowAsync()
     {
-        var editor = await LaunchWithAsync("<a><b/></a>").ConfigureAwait(true);
+        var (editor, path) = await LaunchFileAsync("<a><b/></a>").ConfigureAwait(true);
         var tree = editor.Window.GetVisualDescendants().OfType<NodeListView>().First();
         var docElement = tree.Provider!.GetChildren(tree.Provider.Roots[0]).Single();
         tree.EnsureVisibleAndSelect(tree.Provider.GetChildren(docElement).Single().Id);
@@ -215,13 +218,13 @@ public class EditorWindowSmokeTests
             await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
         }
 
-        return (editor, Assert.Single(editor.Window.OwnedWindows));
+        return (editor, Assert.Single(editor.Window.OwnedWindows), path);
     }
 
     [AvaloniaFact]
     public async Task ClosingWithUnsavedChangesPromptsAndCancelKeepsWindowOpen()
     {
-        var (editor, dialog) = await CloseDirtyWindowAsync().ConfigureAwait(true);
+        var (editor, dialog, _) = await CloseDirtyWindowAsync().ConfigureAwait(true);
         Assert.Equal("Unsaved changes", dialog.Title);
 
         PressButton(dialog, "Cancel");
@@ -234,7 +237,7 @@ public class EditorWindowSmokeTests
     [AvaloniaFact]
     public async Task DiscardAllClosesTheWindow()
     {
-        var (editor, dialog) = await CloseDirtyWindowAsync().ConfigureAwait(true);
+        var (editor, dialog, _) = await CloseDirtyWindowAsync().ConfigureAwait(true);
 
         PressButton(dialog, "Discard All");
         for (var i = 0; i < 50 && editor.Window.IsVisible; i++)
@@ -244,5 +247,39 @@ public class EditorWindowSmokeTests
         }
 
         Assert.False(editor.Window.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task SaveAllWritesTheFileAndClosesTheWindow()
+    {
+        var (editor, dialog, path) = await CloseDirtyWindowAsync().ConfigureAwait(true);
+
+        PressButton(dialog, "Save All");
+        for (var i = 0; i < 100 && editor.Window.IsVisible; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        Assert.False(editor.Window.IsVisible);
+        var saved = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(saved, "<b"));
+    }
+
+    [AvaloniaFact]
+    public void CompareWindowReportsDifferencesAndBindsBothPanes()
+    {
+        var left = Phoenixml.Platform.Editor.Xml.XmlDocument.CreateUnsaved("left.xml", "<a><b/></a>");
+        var right = Phoenixml.Platform.Editor.Xml.XmlDocument.CreateUnsaved("right.xml", "<a><b/><c/></a>");
+        var window = new Compare.CompareDocsWindow();
+        window.Load(left, right);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var header = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "HeaderText");
+        Assert.Contains("1 difference(s)", header.Text, StringComparison.Ordinal);
+        var panes = window.GetVisualDescendants().OfType<NodeListView>().ToArray();
+        Assert.Equal(2, panes.Length);
+        Assert.All(panes, p => Assert.NotNull(p.Provider));
     }
 }

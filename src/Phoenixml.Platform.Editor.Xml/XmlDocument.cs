@@ -90,7 +90,8 @@ public sealed class XmlDocument : Document
         var xml = SerializeToString();
         var path = Source.LocalPath;
         var tempPath = path + ".tmp";
-        await File.WriteAllTextAsync(tempPath, xml, ct).ConfigureAwait(false);
+        // Resume on the caller's context: MarkClean raises Changed, and UI subscribers must not run on a pool thread.
+        await File.WriteAllTextAsync(tempPath, xml, ct).ConfigureAwait(true);
         File.Move(tempPath, path, overwrite: true);
         MarkClean();
     }
@@ -107,7 +108,8 @@ public sealed class XmlDocument : Document
         var xml = SerializeToString();
         var path = target.LocalPath;
         var tempPath = path + ".tmp";
-        await File.WriteAllTextAsync(tempPath, xml, ct).ConfigureAwait(false);
+        // Resume on the caller's context: MarkClean raises Changed, and UI subscribers must not run on a pool thread.
+        await File.WriteAllTextAsync(tempPath, xml, ct).ConfigureAwait(true);
         File.Move(tempPath, path, overwrite: true);
         Source = target;
         MarkClean();
