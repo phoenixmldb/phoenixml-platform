@@ -76,6 +76,13 @@ public interface ITreeNode
     /// Default implementation returns <see langword="null"/>.
     /// </summary>
     string? Documentation => null;
+
+    /// <summary>
+    /// Kind key (<c>element</c>, <c>attribute</c>, <c>comment</c>, <c>pi</c>) used to colour the
+    /// row label. Unlike <see cref="IconKey"/> it is not replaced by diagnostics. Default is
+    /// <see langword="null"/> (normal text colour).
+    /// </summary>
+    string? NodeColorKey => null;
 }
 
 /// <summary>
