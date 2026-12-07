@@ -20,6 +20,7 @@ public sealed class LspSession : IAsyncDisposable
     private readonly LspServerProcess _process;
     private readonly LspClient _client;
     private readonly string _languageId;
+    private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _disposed;
 
     /// <summary>
@@ -67,19 +68,31 @@ public sealed class LspSession : IAsyncDisposable
     /// <summary>Performs the LSP handshake + opens the document on the server.</summary>
     public async Task StartAsync()
     {
-        await _client.InitializeAsync().ConfigureAwait(false);
-        await _client.NotifyInitializedAsync().ConfigureAwait(false);
-        var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
-        await _client.NotifyDidOpenAsync(uri, _languageId, _doc.Version, _doc.Text).ConfigureAwait(false);
+        try
+        {
+            await _client.InitializeAsync().ConfigureAwait(false);
+            await _client.NotifyInitializedAsync().ConfigureAwait(false);
+            var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+            await _client.NotifyDidOpenAsync(uri, _languageId, _doc.Version, _doc.Text).ConfigureAwait(false);
+            _ready.TrySetResult(true);
+        }
+        catch
+        {
+            _ready.TrySetResult(false);
+            throw;
+        }
     }
 
     private void OnDocumentChanged(DocumentChange change)
     {
         _ = change;
-        if (_disposed) return;
+        if (_disposed || !_ready.Task.IsCompletedSuccessfully || !_ready.Task.Result) return;
         var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
         _ = _client.NotifyDidChangeAsync(uri, _doc.Version, _doc.Text);
     }
+
+    // Requests sent before the handshake completes make the server reply with an id-less error, which tears the connection down.
+    private async Task<bool> IsReadyAsync() => !_disposed && await _ready.Task.ConfigureAwait(false);
 
     private void OnDiagnostics(object? sender, LspPublishDiagnosticsParams p)
     {
@@ -93,6 +106,7 @@ public sealed class LspSession : IAsyncDisposable
     public async Task<IReadOnlyList<string>> RequestCompletionAsync(int line, int character)
     {
         var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+        if (!await IsReadyAsync().ConfigureAwait(false)) return Array.Empty<string>();
         try
         {
             var list = await _client.RequestCompletionAsync(uri, line, character).ConfigureAwait(false);
@@ -108,6 +122,7 @@ public sealed class LspSession : IAsyncDisposable
     public async Task<string?> RequestHoverAsync(int line, int character)
     {
         var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+        if (!await IsReadyAsync().ConfigureAwait(false)) return null;
         try
         {
             var hover = await _client.RequestHoverAsync(uri, line, character).ConfigureAwait(false);
@@ -120,6 +135,7 @@ public sealed class LspSession : IAsyncDisposable
     public async Task<IReadOnlyList<LspDocumentSymbol>> RequestDocumentSymbolsAsync()
     {
         var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+        if (!await IsReadyAsync().ConfigureAwait(false)) return Array.Empty<LspDocumentSymbol>();
         try
         {
             var symbols = await _client.RequestDocumentSymbolsAsync(uri).ConfigureAwait(false);
@@ -132,6 +148,7 @@ public sealed class LspSession : IAsyncDisposable
     public async Task<LspSignatureHelp?> RequestSignatureHelpAsync(int line, int character)
     {
         var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+        if (!await IsReadyAsync().ConfigureAwait(false)) return null;
         try
         {
             return await _client.RequestSignatureHelpAsync(uri, line, character).ConfigureAwait(false);
@@ -143,6 +160,7 @@ public sealed class LspSession : IAsyncDisposable
     public async Task<LspLocation?> RequestDefinitionAsync(int line, int character)
     {
         var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+        if (!await IsReadyAsync().ConfigureAwait(false)) return null;
         try
         {
             return await _client.RequestDefinitionAsync(uri, line, character).ConfigureAwait(false);
@@ -154,6 +172,7 @@ public sealed class LspSession : IAsyncDisposable
     public async Task<LspLocation[]> RequestReferencesAsync(int line, int character)
     {
         var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+        if (!await IsReadyAsync().ConfigureAwait(false)) return Array.Empty<LspLocation>();
         try
         {
             var refs = await _client.RequestReferencesAsync(uri, line, character).ConfigureAwait(false);
@@ -167,6 +186,7 @@ public sealed class LspSession : IAsyncDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _ready.TrySetResult(false);
         _doc.Changed -= OnDocumentChanged;
         _client.DiagnosticsReceived -= OnDiagnostics;
         await _client.DisposeAsync().ConfigureAwait(false);

@@ -784,6 +784,12 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             catch (UnauthorizedAccessException) { /* silent */ }
         };
 
+        _window.Closed += (_, _) =>
+        {
+            foreach (var session in _lspSessions.Values) _ = session.DisposeAsync().AsTask();
+            _lspSessions.Clear();
+        };
+
         _state.ActiveDocumentChanged += OnActiveDocumentChanged;
         _state.ActiveDocumentChanged += SwapCentralPane;
 
@@ -856,6 +862,11 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
 
     private void OnLspDiagnostics(object? sender, IReadOnlyList<Lsp.EditorLspDiagnostic> diags)
     {
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => OnLspDiagnostics(sender, diags));
+            return;
+        }
         // Status-segment summary alongside the ProblemsView routing. Keep this terse
         // so the user notices state changes; richer per-message rendering lives in Problems.
         if (diags.Count == 0)
@@ -868,6 +879,11 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
 
     private void OnLspRawDiagnostics(object? sender, Lsp.LspPublishDiagnosticsParams p)
     {
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => OnLspRawDiagnostics(sender, p));
+            return;
+        }
         // Plan 27 #2: feed the raw LSP payload through the bridge → ProblemsView.
         var converted = Lsp.LspProblemsBridge.Convert(p);
         _diagIndex.Reset(converted);

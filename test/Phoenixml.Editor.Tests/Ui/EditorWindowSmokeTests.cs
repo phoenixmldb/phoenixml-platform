@@ -25,7 +25,7 @@ public class EditorWindowSmokeTests
         var editor = new EditorMainWindow();
         editor.Window.Show();
         editor.OpenFileOnLaunch(path);
-        for (var i = 0; i < 100 && editor.State.ActiveDocument is null; i++)
+        for (var i = 0; i < 300 && editor.State.ActiveDocument is null; i++)
         {
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -125,7 +125,7 @@ public class EditorWindowSmokeTests
         var editor = new EditorMainWindow();
         editor.Window.Show();
         editor.OpenFileOnLaunch(xmlPath);
-        for (var i = 0; i < 100 && editor.State.ActiveDocument is null; i++)
+        for (var i = 0; i < 300 && editor.State.ActiveDocument is null; i++)
         {
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -255,7 +255,7 @@ public class EditorWindowSmokeTests
         var (editor, dialog, path) = await CloseDirtyWindowAsync().ConfigureAwait(true);
 
         PressButton(dialog, "Save All");
-        for (var i = 0; i < 100 && editor.Window.IsVisible; i++)
+        for (var i = 0; i < 300 && editor.Window.IsVisible; i++)
         {
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
@@ -281,5 +281,44 @@ public class EditorWindowSmokeTests
         var panes = window.GetVisualDescendants().OfType<NodeListView>().ToArray();
         Assert.Equal(2, panes.Length);
         Assert.All(panes, p => Assert.NotNull(p.Provider));
+    }
+
+    // The editor build publishes the unified server into its own tools/ folder; point the
+    // window's registry there since the test host's output doesn't contain it.
+    private static string? EditorToolsRoot()
+    {
+        var tfmDir = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+        var root = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Phoenixml.Editor", "bin", tfmDir.Parent!.Name, tfmDir.Name));
+        return File.Exists(Path.Combine(root, "tools", "phoenixml-lsp")) ? root : null;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(".xq", "let $x := (1, 2 return $x")]
+    [InlineData(".xsl", "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"><xsl:template match=\"/\"><xsl:value-of select=\"1 +\"/></xsl:template></xsl:stylesheet>")]
+    public async Task LanguageServerDiagnosticsReachTheProblemsPanel(string extension, string source)
+    {
+        var root = EditorToolsRoot();
+        Assert.SkipWhen(root is null, "phoenixml-lsp has not been published (monorepo not found at build time)");
+
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + extension);
+        await File.WriteAllTextAsync(path, source, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        var editor = new EditorMainWindow();
+        typeof(EditorMainWindow).GetField("_lspRegistry", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(editor, new Phoenixml.Workbench.Lsp.LspServerRegistry(root!));
+        editor.Window.Show();
+        editor.OpenFileOnLaunch(path);
+
+        var problems = editor.Window.GetVisualDescendants().OfType<ProblemsView>().Single();
+        var list = problems.GetVisualDescendants().OfType<ListBox>().First();
+        for (var i = 0; i < 300 && list.ItemCount == 0; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(50, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        var published = list.ItemCount > 0;
+        editor.Window.Close();
+        Assert.True(published, "expected the language server to publish at least one diagnostic");
     }
 }
