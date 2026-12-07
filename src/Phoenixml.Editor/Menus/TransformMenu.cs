@@ -46,7 +46,46 @@ internal static class TransformMenu
         };
         again.Click += async (_, _) => await RunAsync(window, reuseLastStylesheet: true);
 
-        return new MenuItem { Header = "_Transform", ItemsSource = new object[] { run, again } };
+        var preview = new MenuItem
+        {
+            Header = "_Preview in Browser",
+            InputGesture = new KeyGesture(Key.F6),
+        };
+        preview.Click += (_, _) => PreviewInBrowser(window);
+
+        return new MenuItem
+        {
+            Header = "_Transform",
+            ItemsSource = new object[] { run, again, new Separator(), preview },
+        };
+    }
+
+    /// <summary>Opens the active document in the system browser.</summary>
+    internal static void PreviewInBrowser(EditorMainWindow window)
+    {
+        var (text, source) = window.State.ActiveDocument switch
+        {
+            TextDocument t => (t.Text, t.Source),
+            XmlDocument x => (x.ToXmlString(), x.Source),
+            _ => (null, null),
+        };
+        if (text is null)
+        {
+            window.NotifyAction("Preview: open a document first");
+            return;
+        }
+
+        var doc = window.State.ActiveDocument!;
+        try
+        {
+            var path = BrowserPreview.Prepare(doc.DisplayName, text, source, doc.IsDirty, BrowserPreview.TempDirectory);
+            BrowserPreview.Open(path);
+            window.NotifyAction($"Opened {Path.GetFileName(path)} in the browser");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            window.NotifyAction($"Preview failed: {ex.Message}");
+        }
     }
 
     /// <summary>
