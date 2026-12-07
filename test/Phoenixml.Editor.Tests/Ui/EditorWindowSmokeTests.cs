@@ -1,0 +1,149 @@
+using System.IO;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Phoenixml.Platform.Abstractions.Editing;
+using Phoenixml.Platform.Editing;
+using Phoenixml.Workbench.IO;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Xunit;
+
+namespace Phoenixml.Editor.Tests.Ui;
+
+public class EditorWindowSmokeTests
+{
+    private static async Task<EditorMainWindow> LaunchWithAsync(string xml)
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        await File.WriteAllTextAsync(path, xml, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        var editor = new EditorMainWindow();
+        editor.Window.Show();
+        editor.OpenFileOnLaunch(path);
+        for (var i = 0; i < 100 && editor.State.ActiveDocument is null; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        return editor;
+    }
+
+    [AvaloniaFact]
+    public async Task MenuBarHasFileEditTransform()
+    {
+        var editor = await LaunchWithAsync("<a><b/></a>").ConfigureAwait(true);
+        var menu = editor.Window.GetVisualDescendants().OfType<Menu>().Single();
+        var headers = menu.Items.OfType<MenuItem>().Select(m => m.Header?.ToString()).ToArray();
+        Assert.Contains("_Transform", headers);
+        Assert.Contains("_Edit", headers);
+        Assert.NotNull(editor.State.ActiveDocument);
+    }
+
+    private static void Click(EditorMainWindow editor, string topHeader, string itemHeader)
+    {
+        var menu = editor.Window.GetVisualDescendants().OfType<Menu>().Single();
+        var top = menu.Items.OfType<MenuItem>().Single(m => m.Header?.ToString() == topHeader);
+        var item = top.Items.OfType<MenuItem>().Single(m => m.Header?.ToString() == itemHeader);
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+    }
+
+    [AvaloniaFact]
+    public async Task EditDuplicateCopiesTheSelectedElement()
+    {
+        var editor = await LaunchWithAsync("<a><b/></a>").ConfigureAwait(true);
+        var tree = editor.Window.GetVisualDescendants().OfType<NodeListView>().First();
+        var docElement = tree.Provider!.GetChildren(tree.Provider.Roots[0]).Single();
+        var b = tree.Provider.GetChildren(docElement).Single();
+        tree.EnsureVisibleAndSelect(b.Id);
+        Dispatcher.UIThread.RunJobs();
+
+        Click(editor, "_Edit", "_Duplicate");
+        Dispatcher.UIThread.RunJobs();
+
+        var xml = ((Phoenixml.Platform.Editor.Xml.XmlDocument)editor.State.ActiveDocument!).ToXmlString();
+        Assert.True(System.Text.RegularExpressions.Regex.Count(xml, "<b ") == 2, xml);
+    }
+
+    private sealed class FixedFileDialog(string path) : IFileDialog
+    {
+        public Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter> filters, CancellationToken ct)
+            => Task.FromResult<string?>(path);
+
+        public Task<string?> SaveFileAsync(string title, string defaultExtension, IReadOnlyList<FileFilter> filters, CancellationToken ct)
+            => Task.FromResult<string?>(null);
+    }
+
+    [AvaloniaFact]
+    public async Task RunXsltOpensPrimaryAndSecondaryResultTabs()
+    {
+        var xsl = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xsl");
+        await File.WriteAllTextAsync(xsl, """
+            <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+              <xsl:template match="/">
+                <out/>
+                <xsl:result-document href="extra.xml"><extra/></xsl:result-document>
+              </xsl:template>
+            </xsl:stylesheet>
+            """, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        var editor = await LaunchWithAsync("<a/>").ConfigureAwait(true);
+        editor.FileDialog = new FixedFileDialog(xsl);
+
+        await Phoenixml.Editor.Menus.TransformMenu.RunAsync(editor, reuseLastStylesheet: false).ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+
+        var names = editor.State.Tabs.Select(t => t.Document.DisplayName).ToArray();
+        Assert.Equal(3, names.Length);
+        Assert.Contains(names, n => n.Contains("-result", StringComparison.Ordinal));
+        Assert.Contains("extra.xml", names);
+    }
+
+    [AvaloniaFact]
+    public async Task TabInRenameBoxCompletesFromSchemaAndShowsCandidateList()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Directory.CreateDirectory(dir);
+        await File.WriteAllTextAsync(Path.Combine(dir, "s.xsd"), """
+            <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+              <xs:element name="root"><xs:complexType><xs:sequence>
+                <xs:element name="alpha" type="xs:string"/>
+                <xs:element name="alto" type="xs:string"/>
+              </xs:sequence></xs:complexType></xs:element>
+            </xs:schema>
+            """, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        var xmlPath = Path.Combine(dir, "d.xml");
+        await File.WriteAllTextAsync(xmlPath,
+            "<root xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"s.xsd\"><alpha>x</alpha></root>",
+            TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        var editor = new EditorMainWindow();
+        editor.Window.Show();
+        editor.OpenFileOnLaunch(xmlPath);
+        for (var i = 0; i < 100 && editor.State.ActiveDocument is null; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        var tree = editor.Window.GetVisualDescendants().OfType<NodeListView>().First();
+        var root = tree.Provider!.GetChildren(tree.Provider.Roots[0]).Single();
+        var alpha = tree.Provider.GetChildren(root).Single(n => n.EditableName == "alpha");
+        tree.EnsureVisibleAndSelect(alpha.Id);
+        Dispatcher.UIThread.RunJobs();
+        tree.BeginRenameById(alpha.Id);
+        Dispatcher.UIThread.RunJobs();
+
+        var box = tree.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Text == "alpha");
+        box.Text = "al";
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Tab });
+        Dispatcher.UIThread.RunJobs();
+
+        var popupField = typeof(NodeListView).GetField("_completionPopup", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var popup = (Popup?)popupField.GetValue(tree);
+        Assert.StartsWith("al", box.Text, StringComparison.Ordinal);
+        Assert.True(popup?.IsOpen, "candidate popup should be open");
+    }
+}

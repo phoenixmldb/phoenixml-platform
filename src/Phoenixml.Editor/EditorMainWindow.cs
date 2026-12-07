@@ -103,7 +103,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// Workbench-facing file dialog port. Workbench file commands (Open / Save / SaveAs)
     /// drive their UI through this so they stay free of Avalonia references.
     /// </summary>
-    internal Phoenixml.Workbench.IO.IFileDialog FileDialog { get; private set; } = null!;
+    internal Phoenixml.Workbench.IO.IFileDialog FileDialog { get; set; } = null!;
 
     /// <summary>
     /// Workbench-facing shell host port. ExitCommand and any future quit-flow uses this
