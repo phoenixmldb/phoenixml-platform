@@ -269,6 +269,16 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             _nodeList.BeginRenameById(cmd.InsertedId.ToString());
         };
 
+        _nodeList.CompletionProvider = (node, kind) =>
+        {
+            if (_state.ActiveDocument is not XmlDocument doc || node is not XmlTreeNode xmlNode) return [];
+            var schemas = new SchemaResolver(Settings, _schemaCache).Resolve(doc);
+            if (schemas is null) return [];
+            return kind == CompletionKind.Name
+                ? SchemaCompletionService.NameCandidates(doc, xmlNode.XdmNode.Id, schemas)
+                : SchemaCompletionService.ValueCandidates(doc, xmlNode.XdmNode.Id, schemas);
+        };
+
         // Populate insert options from the active schema before the context menu opens.
         _nodeList.BuildingInsertOptions += (node, options) =>
         {
@@ -996,6 +1006,37 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// against the active document, and displays the result in a modal report window.
     /// Dual-pane side-by-side view deferred to Plan 24.
     /// </summary>
+    /// <summary>
+    /// Resolves <c>xi:include</c> elements in the active document and opens the result in a new
+    /// unsaved tab; the source document is left untouched.
+    /// </summary>
+    internal void ExpandXIncludes()
+    {
+        if (_state.ActiveDocument is not XmlDocument doc)
+        {
+            NotifyAction("Expand XIncludes: no active XML document");
+            return;
+        }
+
+        var xml = doc.SerializeToString();
+        if (!Phoenixml.Platform.Editor.Xml.XInclude.XIncludeExpander.ContainsIncludes(xml))
+        {
+            NotifyAction("Expand XIncludes: document has no xi:include elements");
+            return;
+        }
+
+        var result = Phoenixml.Platform.Editor.Xml.XInclude.XIncludeExpander.Expand(xml, doc.Source);
+        if (result.Xml is null)
+        {
+            NotifyAction($"Expand XIncludes failed: {result.Error}");
+            return;
+        }
+
+        var name = System.IO.Path.GetFileNameWithoutExtension(doc.DisplayName) + "-expanded.xml";
+        _state.OpenDocument(XmlDocument.CreateUnsaved(name, result.Xml));
+        NotifyAction($"Expanded {result.IncludeCount} xi:include element(s)");
+    }
+
     internal async Task CompareWithFileAsync()
     {
         if (_state.ActiveDocument is not XmlDocument left)
@@ -1419,6 +1460,42 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// element via <see cref="InsertSubtreeCommand"/>. Silently ignores malformed clipboard XML
     /// and non-element selections (Plan 19 will surface parse errors in the status bar).
     /// </summary>
+    /// <summary>
+    /// Duplicates the selected element, placing the copy directly after it. One undo step.
+    /// The document element cannot be duplicated: a document has a single root.
+    /// </summary>
+    internal void DuplicateSelection()
+    {
+        if (_state.ActiveDocument is not XmlDocument doc) return;
+        if (_nodeList.SelectedNode is not XmlTreeNode { XdmNode: XdmElement el })
+        {
+            NotifyAction("Duplicate: select an element first");
+            return;
+        }
+
+        if (el.Parent is not { } parentId || doc.Resolve(parentId) is not XdmElement)
+        {
+            NotifyAction("Duplicate: the document element has no place for a sibling");
+            return;
+        }
+
+        try
+        {
+            var xml = SubtreeSerializer.Serialize(doc, el.Id);
+            doc.Undo.Execute(new InsertSubtreeCommand(doc, parentId, xml, el.Id, "Duplicate node"));
+            _nodeList.ExpandById(parentId.ToString());
+            NotifyAction($"Duplicated <{el.LocalName}>");
+        }
+        catch (System.Xml.XmlException ex)
+        {
+            NotifyAction($"Duplicate failed: {ex.Message}");
+        }
+        catch (InvalidOperationException ex)
+        {
+            NotifyAction($"Duplicate failed: {ex.Message}");
+        }
+    }
+
     private async Task PasteAsync()
     {
         if (_clipboard is null) return;
@@ -1491,6 +1568,8 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     void IFindHost.HideFindBar() => HideFindBar();
 
     /// <inheritdoc/>
+    string? IFindHost.SelectedNodeId => _nodeList.SelectedNode?.Id;
+
     void IFindHost.SetMatchCount(int active, int total) =>
         _findBar.SetMatchCount(active, total);
 
