@@ -16,6 +16,8 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest-all</AnalysisLevel>
+    <!-- Avalonia 12 compiles bindings by default; the XAML here uses reflection bindings. -->
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <!-- Version is supplied at build/pack time via -p:Version=... (CI derives it from git tags). -->
   </PropertyGroup>
 

@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using Phoenixml.Platform.Abstractions.Editing;
 using Phoenixml.Platform.Editing;
 using Xunit;
@@ -94,7 +95,7 @@ public class FindReplaceViewTests
 
     // ---- FindReplaceView smoke tests ----
 
-    [Fact]
+    [AvaloniaFact]
     public void ViewDefaultOptionsMatchDefaults()
     {
         var view = new FindReplaceView();
@@ -103,7 +104,7 @@ public class FindReplaceViewTests
         Assert.Equal(FindScope.CurrentDocument, opts.Scope);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ViewEventsAreSubscribable()
     {
         var view = new FindReplaceView();

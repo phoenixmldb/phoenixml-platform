@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using Phoenixml.Platform.Abstractions.Editing;
 using Xunit;
 
@@ -42,7 +43,7 @@ file sealed class StubProvider : ITreeNodeProvider
 
 public class TreeEditorViewTests
 {
-    [Fact]
+    [AvaloniaFact]
     public void SetProviderNullClearsProvider()
     {
         var view = new Phoenixml.Platform.Editing.TreeEditorView();

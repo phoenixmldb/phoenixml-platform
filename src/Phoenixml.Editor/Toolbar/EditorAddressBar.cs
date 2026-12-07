@@ -26,7 +26,7 @@ internal sealed class EditorAddressBar : Border
 
         _pathBox = new TextBox
         {
-            Watermark = "(no document)",
+            PlaceholderText = "(no document)",
             Padding = new Thickness(4, 2),
         };
         _pathBox.KeyDown += OnKeyDown;

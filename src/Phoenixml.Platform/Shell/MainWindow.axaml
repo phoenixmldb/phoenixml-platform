@@ -6,8 +6,7 @@
         Width="1200" Height="800"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"
-        ExtendClientAreaChromeHints="NoChrome"
-        SystemDecorations="BorderOnly"
+        WindowDecorations="BorderOnly"
         Background="{DynamicResource Phoenixml.Color.Surface.Base}">
     <Grid RowDefinitions="32,*,Auto">
         <!-- Custom title bar -->

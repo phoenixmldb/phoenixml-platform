@@ -10,7 +10,7 @@
                        Foreground="#9D9D9D" MinWidth="40" />
             <Panel Width="320" VerticalAlignment="Center">
                 <TextBox Name="QueryBox"
-                         Watermark="//book[year='1978']"
+                         PlaceholderText="//book[year='1978']"
                          FontFamily="Cascadia Mono, Consolas, monospace" />
                 <Popup Name="CompletionPopup"
                        PlacementTarget="{Binding ElementName=QueryBox}"
