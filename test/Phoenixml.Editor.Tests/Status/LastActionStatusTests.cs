@@ -1,5 +1,7 @@
 using System;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Phoenixml.Editor.Status;
 using Xunit;
 
@@ -30,18 +32,25 @@ public class LastActionStatusTests
         Assert.Equal("b", status.Message);
     }
 
-    [Fact]
+    // The clear is posted to the UI thread, so the test must run on it and pump the dispatcher.
+    [AvaloniaFact]
     public async Task MessageClearsAfterTTL()
     {
         var status = new LastActionStatus(TimeSpan.FromMilliseconds(50));
-        var tcs = new TaskCompletionSource();
+        var cleared = false;
         status.Changed += () =>
         {
-            if (status.Message is null) tcs.TrySetResult();
+            if (status.Message is null) cleared = true;
         };
 
         status.Notify("flash");
-        await tcs.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        for (var i = 0; i < 200 && !cleared; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(25, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        Assert.True(cleared);
 
         Assert.Null(status.Message);
     }
