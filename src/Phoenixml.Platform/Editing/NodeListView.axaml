@@ -72,7 +72,8 @@
                                      KeyDown="EditingBox_KeyDown"
                                      LostFocus="EditingBox_LostFocus"
                                      MinWidth="120"
-                                     Padding="2,0" />
+                                     Padding="2,0"
+                                     ToolTip.Tip="Tab completes from the bound schema" />
                         </Grid>
                     </StackPanel>
                     <!-- Vertical divider between name and value columns -->
@@ -98,7 +99,8 @@
                                  KeyDown="ValueBox_KeyDown"
                                  LostFocus="ValueBox_LostFocus"
                                  Margin="8,0,0,0"
-                                 Padding="2,0" />
+                                 Padding="2,0"
+                                 ToolTip.Tip="Tab completes from the bound schema" />
                     </Grid>
                 </Grid>
                 </Border>

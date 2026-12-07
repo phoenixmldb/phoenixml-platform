@@ -269,6 +269,16 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             _nodeList.BeginRenameById(cmd.InsertedId.ToString());
         };
 
+        _nodeList.CompletionProvider = (node, kind) =>
+        {
+            if (_state.ActiveDocument is not XmlDocument doc || node is not XmlTreeNode xmlNode) return [];
+            var schemas = new SchemaResolver(Settings, _schemaCache).Resolve(doc);
+            if (schemas is null) return [];
+            return kind == CompletionKind.Name
+                ? SchemaCompletionService.NameCandidates(doc, xmlNode.XdmNode.Id, schemas)
+                : SchemaCompletionService.ValueCandidates(doc, xmlNode.XdmNode.Id, schemas);
+        };
+
         // Populate insert options from the active schema before the context menu opens.
         _nodeList.BuildingInsertOptions += (node, options) =>
         {
