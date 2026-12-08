@@ -346,6 +346,7 @@ public sealed partial class NodeListView : UserControl
     }
 
     private Popup? _completionPopup;
+    private bool IsCompletionListOpen => _completionPopup is { IsOpen: true };
     private ListBox? _completionList;
 
     // Display-only: the popup never takes focus, so the inline editor keeps the keyboard.
@@ -885,10 +886,12 @@ public sealed partial class NodeListView : UserControl
     private void EditingBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox tb || tb.DataContext is not NodeRowViewModel row) return;
-        if (e.Key is not (Key.Tab or Key.LeftShift or Key.RightShift)) HideCompletionList();
-        if (e.Key == Key.Tab)
+        var arrow = IsCompletionListOpen && e.Key is Key.Up or Key.Down;
+        if (e.Key is not (Key.Tab or Key.LeftShift or Key.RightShift) && !arrow) HideCompletionList();
+        if (e.Key == Key.Tab || arrow)
         {
-            if (TryComplete(tb, row, CompletionKind.Name, e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+            var back = e.Key == Key.Up || (e.Key == Key.Tab && e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            if (TryComplete(tb, row, CompletionKind.Name, back))
                 e.Handled = true;
         }
         else if (e.Key == Key.Enter)
@@ -933,10 +936,12 @@ public sealed partial class NodeListView : UserControl
     private void ValueBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox tb || tb.DataContext is not NodeRowViewModel row) return;
-        if (e.Key is not (Key.Tab or Key.LeftShift or Key.RightShift)) HideCompletionList();
-        if (e.Key == Key.Tab)
+        var arrow = IsCompletionListOpen && e.Key is Key.Up or Key.Down;
+        if (e.Key is not (Key.Tab or Key.LeftShift or Key.RightShift) && !arrow) HideCompletionList();
+        if (e.Key == Key.Tab || arrow)
         {
-            if (TryComplete(tb, row, CompletionKind.Value, e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+            var back = e.Key == Key.Up || (e.Key == Key.Tab && e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            if (TryComplete(tb, row, CompletionKind.Value, back))
                 e.Handled = true;
         }
         else if (e.Key == Key.Enter)

@@ -154,6 +154,15 @@ public class EditorWindowSmokeTests
 
         Assert.StartsWith("al", box.Text, StringComparison.Ordinal);
         Assert.True(popup?.IsOpen, "candidate popup should be open");
+
+        var first = box.Text;
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotEqual(first, box.Text);
+        Assert.True(popup!.IsOpen, "popup stays open while navigating");
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Up });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(first, box.Text);
     }
 
     [AvaloniaTheory]
