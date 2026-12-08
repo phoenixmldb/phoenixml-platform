@@ -61,6 +61,12 @@ public sealed partial class TextEditorView : UserControl
         finally { _suppress = false; }
 
         editor.SyntaxHighlighting = _highlighting.Resolve(document.Kind);
+        editor.TextArea.TextView.LineTransformers.Remove(_semanticColors);
+        if (session is not null)
+        {
+            editor.TextArea.TextView.LineTransformers.Add(_semanticColors);
+            _ = RefreshSemanticTokensAsync();
+        }
 
         editor.Document.TextChanged += OnEditorTextChanged;
         document.Changed += OnDocumentChanged;
@@ -89,9 +95,38 @@ public sealed partial class TextEditorView : UserControl
         editor.Focus();
     }
 
+    private readonly SemanticTokenColorizer _semanticColors = new();
+    private CancellationTokenSource? _tokenDebounce;
+
+    /// <summary>Number of semantic tokens currently painted.</summary>
+    public int SemanticTokenCount => _semanticColors.TokenCount;
+
+    /// <summary>Asks the server for fresh semantic tokens and repaints.</summary>
+    public async Task RefreshSemanticTokensAsync()
+    {
+        if (_session is null) return;
+        var tokens = await _session.RequestSemanticTokensAsync().ConfigureAwait(true);
+        _semanticColors.SetTokens(tokens);
+        this.FindControl<TextEditor>("Editor")?.TextArea.TextView.Redraw();
+    }
+
+    private async void ScheduleSemanticRefresh()
+    {
+        if (_session is null) return;
+        _tokenDebounce?.Cancel();
+        var cts = _tokenDebounce = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(300, cts.Token).ConfigureAwait(true);
+            await RefreshSemanticTokensAsync().ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) { }
+    }
+
     private void OnEditorTextChanged(object? sender, EventArgs e)
     {
         if (_suppress || _document is null) return;
+        ScheduleSemanticRefresh();
         var editor = this.FindControl<TextEditor>("Editor")!;
         _document.ReplaceAll(editor.Document.Text);
     }

@@ -108,4 +108,21 @@ public class LanguageServerFeatureTests
         var result = LspTextEditApplier.Apply(Xsl, inline.Edit!.Changes!.Values.Single());
         Assert.DoesNotContain("$v", result, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task XQuerySemanticTokensClassifyTheDocumentThroughTheRealServer()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xq");
+        await File.WriteAllTextAsync(path, "declare variable $x := 1;\nlocal:inc($x)", ct).ConfigureAwait(true);
+        var doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);
+        using var process = new LspServerProcess(exe!);
+        await using var session = LspSession.FromProcess(doc, process);
+        await session.StartAsync().ConfigureAwait(true);
+        var tokens = await session.RequestSemanticTokensAsync().WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(true);
+        Assert.Contains(tokens, t => t.Type == "variable" && t.Line == 0);
+        Assert.Contains(tokens, t => t.Type == "keyword");
+    }
 }

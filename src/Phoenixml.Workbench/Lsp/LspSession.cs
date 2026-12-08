@@ -23,6 +23,7 @@ public sealed class LspSession : IAsyncDisposable
     private readonly string _languageId;
     private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _disposed;
+    private string[] _legend = [];
 
     /// <summary>
     /// Initializes a new <see cref="LspSession"/> with pre-built streams. Used by
@@ -71,7 +72,7 @@ public sealed class LspSession : IAsyncDisposable
     {
         try
         {
-            await _client.InitializeAsync().ConfigureAwait(false);
+            _legend = await _client.InitializeAsync().ConfigureAwait(false);
             await _client.NotifyInitializedAsync().ConfigureAwait(false);
             var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
             await _client.NotifyDidOpenAsync(uri, _languageId, _doc.Version, _doc.Text).ConfigureAwait(false);
@@ -202,6 +203,18 @@ public sealed class LspSession : IAsyncDisposable
         {
             var actions = await _client.RequestCodeActionsAsync(DocumentUri, range).ConfigureAwait(false);
             return actions?.Where(a => a.Edit?.Changes is { Count: > 0 }).ToArray() ?? [];
+        }
+        catch (StreamJsonRpc.RemoteRpcException) { return []; }
+    }
+
+    /// <summary>Requests the document's semantic tokens; empty when the server offers none.</summary>
+    public async Task<IReadOnlyList<LspSemanticToken>> RequestSemanticTokensAsync()
+    {
+        if (!await IsReadyAsync().ConfigureAwait(false) || _legend.Length == 0) return [];
+        try
+        {
+            var data = await _client.RequestSemanticTokensAsync(DocumentUri).ConfigureAwait(false);
+            return data is null ? [] : LspSemanticTokens.Decode(data, _legend);
         }
         catch (StreamJsonRpc.RemoteRpcException) { return []; }
     }
