@@ -97,6 +97,19 @@ public sealed record LspReferenceParams(
     [property: JsonPropertyName("position")] LspPosition Position,
     [property: JsonPropertyName("context")] LspReferenceContext Context);
 
+public sealed record LspRenameParams(
+    [property: JsonPropertyName("textDocument")] LspTextDocumentIdentifier TextDocument,
+    [property: JsonPropertyName("position")] LspPosition Position,
+    [property: JsonPropertyName("newName")] string NewName);
+
+public sealed record LspTextEdit(
+    [property: JsonPropertyName("range")] LspRange Range,
+    [property: JsonPropertyName("newText")] string NewText);
+
+/// <summary>The <c>changes</c> form of a workspace edit: document URI to its edits.</summary>
+public sealed record LspWorkspaceEdit(
+    [property: JsonPropertyName("changes")] System.Collections.Generic.Dictionary<string, LspTextEdit[]>? Changes);
+
 /// <summary>
 /// Reads LSP's "string | MarkedString | MarkupContent | array of those" text shape into plain text.
 /// </summary>
