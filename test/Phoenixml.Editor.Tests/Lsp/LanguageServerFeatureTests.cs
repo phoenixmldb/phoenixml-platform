@@ -69,4 +69,23 @@ public class LanguageServerFeatureTests
         Assert.NotNull(def);
         Assert.Equal(1, def.Range.Start.Line);
     }
+
+    [Fact]
+    public async Task XQueryRenameEditsEveryReferenceThroughTheRealServer()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xq");
+        const string Src = "declare function local:inc($a as xs:integer) as xs:integer { $a + 1 };\nlocal:inc(2)";
+        await File.WriteAllTextAsync(path, Src, ct).ConfigureAwait(true);
+        var doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);
+        using var process = new LspServerProcess(exe!);
+        await using var session = LspSession.FromProcess(doc, process);
+        await session.StartAsync().ConfigureAwait(true);
+        var edit = await session.RequestRenameAsync(0, 26, "bump").WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(true);
+        Assert.NotNull(edit?.Changes);
+        var result = LspTextEditApplier.Apply(Src, edit.Changes.Values.Single());
+        Assert.Equal(Src.Replace("local:inc", "local:bump", StringComparison.Ordinal), result);
+    }
 }

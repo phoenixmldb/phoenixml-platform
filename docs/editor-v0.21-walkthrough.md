@@ -27,6 +27,12 @@ The editor launches `phoenixml-lsp` (from the monorepo's
 separate per-engine servers. The build publishes it under `tools/phoenixml-lsp`;
 override the monorepo location with `-p:PhoenixmlMonorepoDir`.
 
+### Rename symbol (F2)
+
+In an XQuery or XSLT text view, F2 asks for a new name for the variable, function or template at the
+caret and applies the server's edits to the buffer as one undoable change. Edits the server returns for
+other files are not written; the status bar says how many were skipped.
+
 ### LSP client fixes
 
 The client had never worked against this server. Fixed:

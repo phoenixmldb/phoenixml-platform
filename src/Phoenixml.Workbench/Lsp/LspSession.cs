@@ -181,6 +181,21 @@ public sealed class LspSession : IAsyncDisposable
         catch (StreamJsonRpc.RemoteRpcException) { return Array.Empty<LspLocation>(); }
     }
 
+    /// <summary>Requests the edits that rename the symbol at the given position; null when there is nothing to rename.</summary>
+    public async Task<LspWorkspaceEdit?> RequestRenameAsync(int line, int character, string newName)
+    {
+        var uri = _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+        if (!await IsReadyAsync().ConfigureAwait(false)) return null;
+        try
+        {
+            return await _client.RequestRenameAsync(uri, line, character, newName).ConfigureAwait(false);
+        }
+        catch (StreamJsonRpc.RemoteRpcException) { return null; }
+    }
+
+    /// <summary>The URI the server knows this document by.</summary>
+    public string DocumentUri => _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
+
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {

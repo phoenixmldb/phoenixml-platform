@@ -110,6 +110,14 @@ public sealed class LspClient : IAsyncDisposable
                 new LspPosition(line, character),
                 new LspReferenceContext(IncludeDeclaration: true)));
 
+    /// <summary>Requests the edits that rename the symbol at the given position.</summary>
+    public Task<LspWorkspaceEdit?> RequestRenameAsync(string uri, int line, int character, string newName) =>
+        _rpc.InvokeWithParameterObjectAsync<LspWorkspaceEdit?>("textDocument/rename",
+            new LspRenameParams(
+                new LspTextDocumentIdentifier(uri),
+                new LspPosition(line, character),
+                newName));
+
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {

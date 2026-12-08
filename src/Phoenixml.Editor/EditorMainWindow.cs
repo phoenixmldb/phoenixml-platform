@@ -175,6 +175,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         _referencesView.IsVisible = false;
         _referencesView.ReferenceActivated += (_, loc) =>
             _textEditor.MoveCaretTo(loc.Range.Start.Line, loc.Range.Start.Character);
+        _textEditor.RenameCompleted += (_, msg) => NotifyAction(msg);
         _textEditor.ReferencesRequested += (_, refs) =>
         {
             _referencesView.SetReferences(refs);

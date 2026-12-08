@@ -175,7 +175,76 @@ public sealed partial class TextEditorView : UserControl
         {
             await FindReferencesAsync();
             e.Handled = true;
+            return;
         }
+
+        if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            await RenameSymbolAsync();
+        }
+    }
+
+    /// <summary>Asks the user for a new symbol name; null cancels. Replaceable so tests need no dialog.</summary>
+    public Func<string, Task<string?>>? PromptForName { get; set; }
+
+#pragma warning disable CA1003
+    /// <summary>Raised after a rename with a one-line summary for the status bar.</summary>
+    public event EventHandler<string>? RenameCompleted;
+#pragma warning restore CA1003
+
+    /// <summary>F2: renames the symbol at the caret through the language server.</summary>
+    public async Task RenameSymbolAsync()
+    {
+        if (_session is null) return;
+        var editor = this.FindControl<TextEditor>("Editor")!;
+        var caret = editor.TextArea.Caret;
+        var current = WordAt(editor.Document.Text, editor.CaretOffset);
+        var prompt = PromptForName ?? (async name => await RenamePromptDialog.ShowAsync(TopLevel.GetTopLevel(this) as Window, name).ConfigureAwait(true));
+        var newName = await prompt(current).ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(newName) || newName == current) return;
+
+        var edit = await _session.RequestRenameAsync(caret.Line - 1, caret.Column - 1, newName).ConfigureAwait(true);
+        if (edit?.Changes is null || edit.Changes.Count == 0)
+        {
+            RenameCompleted?.Invoke(this, "Nothing to rename at the caret");
+            return;
+        }
+
+        var applied = 0;
+        var otherFiles = 0;
+        foreach (var (uri, edits) in edit.Changes)
+        {
+            if (!string.Equals(uri, _session.DocumentUri, StringComparison.OrdinalIgnoreCase))
+            {
+                otherFiles++;
+                continue;
+            }
+
+            var doc = editor.Document;
+            doc.BeginUpdate();
+            try
+            {
+                foreach (var (offset, length, text) in LspTextEditApplier.ToReplacements(doc.Text, edits))
+                    doc.Replace(offset, length, text);
+            }
+            finally { doc.EndUpdate(); }
+            applied += edits.Length;
+        }
+
+        var msg = $"Renamed '{current}' to '{newName}' ({applied} edit{(applied == 1 ? "" : "s")})";
+        if (otherFiles > 0) msg += $"; {otherFiles} other file{(otherFiles == 1 ? "" : "s")} not changed";
+        RenameCompleted?.Invoke(this, msg);
+    }
+
+    private static string WordAt(string text, int offset)
+    {
+        static bool IsName(char c) => char.IsLetterOrDigit(c) || c is '_' or '-' or '.' or ':' or '$';
+        var start = Math.Min(offset, text.Length);
+        var end = start;
+        while (start > 0 && IsName(text[start - 1])) start--;
+        while (end < text.Length && IsName(text[end])) end++;
+        return text[start..end].TrimStart('$');
     }
 
     private async Task FindReferencesAsync()
