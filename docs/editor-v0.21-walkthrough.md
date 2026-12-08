@@ -59,6 +59,8 @@ On a saved XSLT or XQuery document, **F9** toggles a line breakpoint and the Tra
 **Shift+F5** stops it. Breakpoint lines are tinted red, the paused line is tinted yellow, and the
 query output (or error) opens in a new tab. The debugger runs `phoenixml-lsp --dap` as a
 separate process so a failed or blocked execution cannot take down the editor's language server.
+The left gutter shows red breakpoint dots and a yellow marker for the current stop; clicking the
+gutter toggles the corresponding line. Breakpoints are saved per absolute source path.
 
 XSLT breakpoints resolve at `xsl:template match="..."` entries. XQuery breakpoints resolve at
 physical-operator source locations such as function calls and FLWOR expressions; one physical
@@ -100,14 +102,19 @@ Headless Avalonia tests now drive the real editor window:
 - Drag-drop row reordering (before, after, as last child).
 - Language server end to end: diagnostics reach the Problems panel; for XQuery,
   symbols, hover, completion, definition, signature help and references; for XSLT,
-  the same feature set.
+  the same feature set, plus formatting and template-level debugging.
+- DAP debugging end to end for XSLT and XQuery, including pausing, continuing,
+  output, and XQuery execution from unsaved editor text.
 
 The LSP tests skip when the server isn't published into
 `src/Phoenixml.Editor/bin/<tfm>/tools/phoenixml-lsp`.
 
 ## Known gaps
 
-- Semantic tokens, cross-file definition, rename, code actions and formatting
-  are not implemented.
+- Cross-file definition is not implemented; references and rename can already find
+  related files, but only the current document's rename edits are applied.
+- XQuery formatting is not implemented.
+- Debugging has no step-over/step-into/step-out or variable inspection. XSLT
+  breakpoints are template-level, and XQuery breaks once per physical operator.
 - Compare view does not detect moves of same-name siblings (they show as value changes) or moves between different parents.
 - The unified server reports no `.xq` symbols while the file has a parse error.

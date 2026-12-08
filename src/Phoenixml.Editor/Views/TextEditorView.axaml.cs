@@ -30,8 +30,15 @@ public sealed partial class TextEditorView : UserControl
     private CancellationTokenSource? _hoverCts;
     private XsltDebugAdapter? _debugAdapter;
     private long _debugGeneration;
+
+    /// <summary>Loads durable breakpoints for a file path.</summary>
+    public Func<string, IReadOnlyCollection<int>?>? LoadBreakpoints { get; set; }
+
+    /// <summary>Persists the current breakpoint set for a file path.</summary>
+    public Action<string, IReadOnlyCollection<int>>? SaveBreakpoints { get; set; }
     private readonly HighlightingRegistry _highlighting = new();
     private readonly DebugLineColorizer _debugLines = new();
+    private readonly BreakpointMargin _breakpointMargin = new();
     private readonly Dictionary<string, HashSet<int>> _breakpoints = new(StringComparer.Ordinal);
     private string _breakpointKey = string.Empty;
     private bool _debugging;
@@ -45,6 +52,8 @@ public sealed partial class TextEditorView : UserControl
         var editor = this.FindControl<TextEditor>("Editor")!;
         editor.AddHandler(KeyDownEvent, OnEditorKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         editor.TextArea.Caret.PositionChanged += OnCaretMoved;
+        _breakpointMargin.ToggleRequested += async (_, line) =>
+            await ToggleBreakpointAsync(line).ConfigureAwait(true);
         // Plan 28 #8: enable AvaloniaEdit's built-in search panel (Ctrl+F).
         AvaloniaEdit.Search.SearchPanel.Install(editor);
     }
@@ -69,8 +78,11 @@ public sealed partial class TextEditorView : UserControl
 
         _document = document;
         _session = session;
-        _breakpointKey = session?.DocumentUri ?? document.Source?.AbsoluteUri ?? document.Id.ToString();
-        _debugLines.SetBreakpoints(CurrentBreakpoints);
+        _breakpointKey = document.Source?.IsFile == true
+            ? document.Source.LocalPath
+            : $"untitled:{document.Id}";
+        LoadPersistedBreakpoints();
+        _breakpointMargin.SetPausedLine(0);
         _suppress = true;
         try { editor.Document.Text = document.Text; }
         finally { _suppress = false; }
@@ -83,8 +95,12 @@ public sealed partial class TextEditorView : UserControl
             _ = RefreshSemanticTokensAsync();
         }
         editor.TextArea.TextView.LineTransformers.Remove(_debugLines);
+        editor.TextArea.LeftMargins.Remove(_breakpointMargin);
         if (IsDebuggable(document.Kind))
+        {
             editor.TextArea.TextView.LineTransformers.Add(_debugLines);
+            editor.TextArea.LeftMargins.Insert(0, _breakpointMargin);
+        }
 
         editor.Document.TextChanged += OnEditorTextChanged;
         document.Changed += OnDocumentChanged;
@@ -303,17 +319,32 @@ public sealed partial class TextEditorView : UserControl
         }
     }
 
+    /// <summary>Reloads durable breakpoints after settings finish loading.</summary>
+    public void LoadPersistedBreakpoints()
+    {
+        if (_document?.Source?.IsFile == true
+            && LoadBreakpoints?.Invoke(_breakpointKey) is { } persisted)
+            _breakpoints[_breakpointKey] = [.. persisted.Where(line => line > 0)];
+        _debugLines.SetBreakpoints(CurrentBreakpoints);
+        _breakpointMargin.SetBreakpoints(CurrentBreakpoints);
+    }
+
     /// <summary>Adds or removes a breakpoint at the caret line.</summary>
-    public async Task ToggleBreakpointAsync()
+    public Task ToggleBreakpointAsync() =>
+        ToggleBreakpointAsync(this.FindControl<TextEditor>("Editor")!.TextArea.Caret.Line);
+
+    private async Task ToggleBreakpointAsync(int line)
     {
         if (!IsDebuggable(_document?.Kind)) return;
-        var line = this.FindControl<TextEditor>("Editor")!.TextArea.Caret.Line;
         var lines = CurrentBreakpoints;
         if (!lines.Add(line)) lines.Remove(line);
         _debugLines.SetBreakpoints(lines);
+        _breakpointMargin.SetBreakpoints(lines);
         this.FindControl<TextEditor>("Editor")!.TextArea.TextView.Redraw();
         if (_debugAdapter is not null)
             await _debugAdapter.SetBreakpointsAsync(lines).ConfigureAwait(true);
+        if (_document?.Source?.IsFile == true)
+            SaveBreakpoints?.Invoke(_breakpointKey, lines.ToArray());
         RenameCompleted?.Invoke(this, lines.Contains(line)
             ? $"Breakpoint added on line {line}"
             : $"Breakpoint removed from line {line}");
@@ -387,6 +418,7 @@ public sealed partial class TextEditorView : UserControl
     private void SetPausedLine(int line)
     {
         _debugLines.SetPausedLine(line);
+        _breakpointMargin.SetPausedLine(line);
         this.FindControl<TextEditor>("Editor")?.TextArea.TextView.Redraw();
     }
 

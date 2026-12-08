@@ -16,6 +16,9 @@ public sealed class EditorSettings
     /// </summary>
     public Dictionary<string, string> PerDocumentSchema { get; init; } = [];
 
+    /// <summary>Breakpoint line numbers keyed by an absolute XSLT or XQuery source path.</summary>
+    public Dictionary<string, List<int>> PerDocumentBreakpoints { get; init; } = [];
+
     /// <summary>
     /// Persisted width of the file-explorer column in device-independent pixels.
     /// Used by the GridSplitter layout introduced in Plan 12. Default 250 dip.
