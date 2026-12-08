@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using AvaloniaEdit;
 using Phoenixml.Editor.Views;
 using Phoenixml.Platform.Editor.Text;
+using Phoenixml.Workbench.Debugging;
 using Phoenixml.Workbench.Lsp;
 using Xunit;
 
@@ -80,6 +81,50 @@ public class LspViewTests
         await view.RefreshSemanticTokensAsync().WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(true);
 
         Assert.True(view.SemanticTokenCount > 0);
+    }
+
+    [AvaloniaFact]
+    public async Task XsltViewPausesAtF9BreakpointAndCompletes()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xsl");
+        var input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        const string Xsl = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">\n"
+            + "  <xsl:template match=\"/\">\n    <out><xsl:apply-templates select=\"root/item\"/></out>\n  </xsl:template>\n"
+            + "  <xsl:template match=\"item\"><line><xsl:value-of select=\".\"/></line></xsl:template>\n</xsl:stylesheet>";
+        await File.WriteAllTextAsync(path, "<stylesheet/>", ct).ConfigureAwait(true);
+        await File.WriteAllTextAsync(input, "<root><item>a</item></root>", ct).ConfigureAwait(true);
+        var doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);
+        doc.ReplaceAll(Xsl);
+        using var process = new LspServerProcess(exe!);
+        var session = LspSession.FromProcess(doc, process);
+        await using var _ = session.ConfigureAwait(true);
+        await session.StartAsync().ConfigureAwait(true);
+
+        var view = new TextEditorView();
+        var window = new Window { Content = view };
+        window.Show();
+        view.Bind(doc, session);
+        var editor = view.FindControl<TextEditor>("Editor")!;
+        editor.CaretOffset = editor.Document.GetOffset(5, 1);
+        await view.ToggleBreakpointAsync().ConfigureAwait(true);
+        Assert.Contains(5, view.BreakpointLines);
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completed = new TaskCompletionSource<XsltDebugResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        view.RenameCompleted += (_, message) =>
+        {
+            if (message.StartsWith("Paused at line 5:", StringComparison.Ordinal))
+                paused.TrySetResult();
+        };
+        view.DebugCompleted += (_, result) => completed.TrySetResult(result);
+
+        await view.StartDebuggingAsync(exe!, input).WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        await paused.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        await view.ContinueDebuggingAsync().WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        Assert.Contains("<line>a</line>", result.Output, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

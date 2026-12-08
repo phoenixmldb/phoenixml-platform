@@ -52,6 +52,17 @@ edit. Only whitespace between tags changes: start tags, comments and text conten
 and `xsl:text` and `xml:space="preserve"` elements are left alone. XQuery formatting is not implemented.
 Needs the server from phoenixml PR #176.
 
+### Debug XSLT
+
+On a saved XSLT document, **F9** toggles a line breakpoint and the Transform menu's
+**Debug XSLT...** command prompts for input XML. **F5** continues a paused transform and
+**Shift+F5** stops it. Breakpoint lines are tinted red, the paused line is tinted yellow, and the
+transform output (or error) opens in a new tab. The debugger runs `phoenixml-lsp --dap` as a
+separate process so a failed or blocked transform cannot take down the editor's language server.
+
+This is template-level XSLT debugging: breakpoints resolve at `xsl:template match="..."` entries.
+There is no step-over/into/out, expression evaluation, or real XSLT variable inspection yet.
+
 ### LSP client fixes
 
 The client had never worked against this server. Fixed:

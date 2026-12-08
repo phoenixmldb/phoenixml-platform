@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Phoenixml.Platform.Editor.Text;
 using Phoenixml.Workbench.Lsp;
+using Phoenixml.Workbench.Debugging;
 using Xunit;
 
 namespace Phoenixml.Editor.Tests.Lsp;
@@ -142,5 +143,34 @@ public class LanguageServerFeatureTests
         var edits = await session.RequestFormattingAsync().WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(true);
         var result = LspTextEditApplier.Apply(Xsl, edits);
         Assert.Contains("\n  <xsl:template match=\"/\">\n    <out/>\n  </xsl:template>\n", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task XsltDebugAdapterPausesAndRunsToOutput()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xsl");
+        var input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        const string Xsl = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">\n"
+            + "  <xsl:template match=\"/\">\n    <out><xsl:apply-templates select=\"root/item\"/></out>\n  </xsl:template>\n"
+            + "  <xsl:template match=\"item\"><line><xsl:value-of select=\".\"/></line></xsl:template>\n</xsl:stylesheet>";
+        await File.WriteAllTextAsync(path, "<stylesheet/>", ct).ConfigureAwait(true);
+        await File.WriteAllTextAsync(input, "<root><item>a</item></root>", ct).ConfigureAwait(true);
+        var paused = new TaskCompletionSource<XsltDebugFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completed = new TaskCompletionSource<XsltDebugResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var adapter = await XsltDebugAdapter.StartAsync(
+            exe!, path, Xsl, input, [5],
+            frame => paused.TrySetResult(frame),
+            result => completed.TrySetResult(result)).WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        await using var _ = adapter.ConfigureAwait(true);
+        var frame = await paused.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        Assert.Equal(5, frame.Line);
+        await adapter.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        Assert.Contains("<line>a</line>", result.Output, StringComparison.Ordinal);
+        Assert.Null(result.Error);
     }
 }
