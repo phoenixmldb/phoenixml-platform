@@ -15,6 +15,8 @@ It also closes two gaps listed in the v0.20 walkthrough.
 
 - **Tab completion in the tree editors shows the candidate list** while you cycle.
 - **`xsl:result-document` outputs open as extra tabs** after a transform.
+- **The completion list opens as you type** in a name or value editor, narrows as
+  you type or delete, moves with **Up**/**Down**, and a click on a row fills the editor.
 - A first Tab with no candidates no longer caches the empty list, so completion
   works once the schema or provider is ready.
 

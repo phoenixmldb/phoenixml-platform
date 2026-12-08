@@ -136,15 +136,20 @@ public class EditorWindowSmokeTests
         var alpha = tree.Provider.GetChildren(root).Single(n => n.EditableName == "alpha");
         tree.EnsureVisibleAndSelect(alpha.Id);
         Dispatcher.UIThread.RunJobs();
-        tree.BeginRenameById(alpha.Id);
-        Dispatcher.UIThread.RunJobs();
-
-        var box = tree.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Text == "alpha");
         var popupField = typeof(NodeListView).GetField("_completionPopup", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var popup = (Popup?)popupField.GetValue(tree);
-        // The schema binds asynchronously after the document opens, so retry Tab until candidates exist.
+        TextBox? box = null;
+        // The schema binds asynchronously and the rows are rebuilt when it does, so re-open the editor and retry Tab until candidates exist.
         for (var i = 0; i < 100 && popup?.IsOpen != true; i++)
         {
+            box = tree.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.IsEffectivelyVisible && t.DataContext is NodeRowViewModel { IsEditing: true });
+            if (box is null)
+            {
+                tree.BeginRenameById(alpha.Id);
+                Dispatcher.UIThread.RunJobs();
+                continue;
+            }
+
             box.Text = "al";
             box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Tab });
             Dispatcher.UIThread.RunJobs();
@@ -152,17 +157,68 @@ public class EditorWindowSmokeTests
             if (popup?.IsOpen != true) await Task.Delay(50, TestContext.Current.CancellationToken).ConfigureAwait(true);
         }
 
+        Assert.NotNull(box);
         Assert.StartsWith("al", box.Text, StringComparison.Ordinal);
         Assert.True(popup?.IsOpen, "candidate popup should be open");
+    }
 
-        var first = box.Text;
-        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
+    [AvaloniaFact]
+    public async Task TypingOpensTheCompletionListAndClickingARowFillsTheEditor()
+    {
+        var editor = await LaunchWithAsync("<root><alpha/></root>").ConfigureAwait(true);
+        var tree = editor.Window.GetVisualDescendants().OfType<NodeListView>().First();
+        tree.CompletionProvider = (_, _) => ["alpha", "alto", "beta"];
+        var root = tree.Provider!.GetChildren(tree.Provider.Roots[0]).Single();
+        var alpha = tree.Provider.GetChildren(root).Single();
+        tree.EnsureVisibleAndSelect(alpha.Id);
         Dispatcher.UIThread.RunJobs();
-        Assert.NotEqual(first, box.Text);
-        Assert.True(popup!.IsOpen, "popup stays open while navigating");
-        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Up });
+        tree.BeginRenameById(alpha.Id);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(first, box.Text);
+
+        var box = tree.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Text == "alpha");
+        var popup = (Popup?)typeof(NodeListView).GetField("_completionPopup", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(tree);
+        Assert.Null(popup);
+
+        box.Text = "a";
+        box.CaretIndex = 1;
+        box.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "l" });
+        Dispatcher.UIThread.RunJobs();
+        popup = (Popup?)typeof(NodeListView).GetField("_completionPopup", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(tree);
+        Assert.True(popup?.IsOpen, "typing should open the candidate list");
+        var rows = (StackPanel)((ScrollViewer)((Border)popup!.Child!).Child!).Content!;
+        Assert.Equal(["alpha", "alto"], rows.Children.Select(r => (string)((Border)r).Tag!));
+
+        void Press(Key key)
+        {
+            box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Press(Key.Down);
+        Assert.Equal("alpha", box.Text);
+        Press(Key.Down);
+        Assert.Equal("alto", box.Text);
+        Assert.True(popup.IsOpen, "the list stays open while navigating");
+        Press(Key.Up);
+        Assert.Equal("alpha", box.Text);
+
+        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        var alto = rows.Children.Single(r => (string?)((Border)r).Tag == "alto");
+        alto.RaiseEvent(new PointerPressedEventArgs(alto, pointer, editor.Window, new Avalonia.Point(1, 1), 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("alto", box.Text);
+        Assert.False(popup.IsOpen);
+
+        // Deleting a character re-filters the list.
+        box.Text = "alx";
+        box.CaretIndex = 3;
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Back, Source = box });
+        box.Text = "al";
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(popup.IsOpen, $"backspace should reopen the list; editing={(box.DataContext as NodeRowViewModel)?.IsEditing} text={box.Text} vis={box.IsEffectivelyVisible}");
+        Assert.Equal(["alpha", "alto"], rows.Children.Select(r => (string)((Border)r).Tag!));
     }
 
     [AvaloniaTheory]
