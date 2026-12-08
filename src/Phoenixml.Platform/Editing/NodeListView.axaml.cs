@@ -1154,6 +1154,7 @@ public sealed class NodeRowViewModel : INotifyPropertyChanged
         DiffHighlight.Added => new SolidColorBrush(Color.FromArgb(0x60, 0x1F, 0xCF, 0x4A)),    // muted green
         DiffHighlight.Removed => new SolidColorBrush(Color.FromArgb(0x60, 0xCF, 0x1F, 0x1F)),  // muted red
         DiffHighlight.Changed => new SolidColorBrush(Color.FromArgb(0x60, 0xCF, 0xB0, 0x1F)),  // muted yellow
+        DiffHighlight.Moved => new SolidColorBrush(Color.FromArgb(0x60, 0x1F, 0x7F, 0xCF)),    // muted blue
         _ => MatchHighlight switch
         {
             MatchHighlight.ActiveMatch => new SolidColorBrush(Color.FromArgb(0xC0, 0x1E, 0x90, 0xFF)),

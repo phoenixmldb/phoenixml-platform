@@ -102,4 +102,7 @@ public enum DiffHighlight
 
     /// <summary>Node value differs between left and right.</summary>
     Changed,
+
+    /// <summary>Element exists on both sides but sits at a different position among its siblings.</summary>
+    Moved,
 }

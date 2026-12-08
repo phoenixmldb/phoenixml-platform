@@ -84,4 +84,33 @@ public class XmlDocumentDiffTests
         Assert.Contains(diff.Changes, c => c.Kind == DiffKind.Removed && c.XPath == "/r/y");
         Assert.Contains(diff.Changes, c => c.Kind == DiffKind.Added && c.XPath == "/r/z");
     }
+
+    [Fact]
+    public void ReorderedChildrenReportTheMinimumMoved()
+    {
+        var a = Parse("<r><a/><b/><c/><d/></r>");
+        var b = Parse("<r><b/><c/><d/><a/></r>");
+        var change = Assert.Single(XmlDocumentDiff.Compute(a, b).Changes);
+        Assert.Equal(DiffKind.Moved, change.Kind);
+        Assert.Equal("/r/a", change.XPath);
+    }
+
+    [Fact]
+    public void AddedAndRemovedChildrenAreNotCountedAsMoved()
+    {
+        var a = Parse("<r><a/><x/><b/></r>");
+        var b = Parse("<r><a/><b/><y/></r>");
+        var kinds = XmlDocumentDiff.Compute(a, b).Changes.Select(c => c.Kind).OrderBy(k => k).ToArray();
+        Assert.Equal([DiffKind.Added, DiffKind.Removed], kinds);
+    }
+
+    [Fact]
+    public void MovedElementIsTintedOnBothSides()
+    {
+        var a = Parse("<r><a/><b/></r>");
+        var b = Parse("<r><b/><a/></r>");
+        var diff = XmlDocumentDiff.Compute(a, b);
+        Assert.Equal(1, DiffIndexBuilder.Build(a, diff, DiffSide.Left).Count);
+        Assert.Equal(1, DiffIndexBuilder.Build(b, diff, DiffSide.Right).Count);
+    }
 }
