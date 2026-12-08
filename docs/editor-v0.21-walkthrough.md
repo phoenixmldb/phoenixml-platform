@@ -1,0 +1,64 @@
+# Phoenixml Editor v0.21 walkthrough
+
+Moves the editor to Avalonia 12 and the monorepo's unified language server, fixes
+the LSP client so the server actually works, and adds headless UI test coverage.
+It also closes two gaps listed in the v0.20 walkthrough.
+
+## Dependency update
+
+- Avalonia 12.2.1, AvaloniaEdit 12, Material.Icons 3.0.2.
+- The test projects multi-target `net10.0` and `net11.0` (`-f net10.0` runs one).
+
+## What's new
+
+### Gaps from v0.20 that are now closed
+
+- **Tab completion in the tree editors shows the candidate list** while you cycle.
+- **`xsl:result-document` outputs open as extra tabs** after a transform.
+- A first Tab with no candidates no longer caches the empty list, so completion
+  works once the schema or provider is ready.
+
+### Unified language server
+
+The editor launches `phoenixml-lsp` (from the monorepo's
+`devtools/src/PhoenixmlDb.LanguageServer`) for both `.xq` and `.xsl`, replacing the
+separate per-engine servers. The build publishes it under `tools/phoenixml-lsp`;
+override the monorepo location with `-p:PhoenixmlMonorepoDir`.
+
+### LSP client fixes
+
+The client had never worked against this server. Fixed:
+
+- Requests use named (object) JSON-RPC parameters. The server ignores positional
+  ones, so `initialize` hung.
+- Requests and `didChange` wait for the `initialize` handshake. An early request
+  gets an id-less `-32002` reply that makes StreamJsonRpc close the connection.
+- Hover `contents` and signature `documentation` accept both MarkupContent and
+  MarkedString. Completion accepts a bare array as well as a list, and item
+  `kind` is optional.
+- The server's stderr is drained, diagnostics are marshalled to the UI thread,
+  and sessions are disposed when the window closes.
+
+### File > Compare With
+
+Uses the injectable `IFileDialog` like the other file commands, so it can be tested.
+
+## Tests
+
+Headless Avalonia tests now drive the real editor window:
+
+- Window smoke tests, the Options and unsaved-changes dialogs, Save All, Compare.
+- Drag-drop row reordering (before, after, as last child).
+- Language server end to end: diagnostics reach the Problems panel; for XQuery,
+  symbols, hover, completion, definition, signature help and references; for XSLT,
+  the same feature set.
+
+The LSP tests skip when the server isn't published into
+`src/Phoenixml.Editor/bin/<tfm>/tools/phoenixml-lsp`.
+
+## Known gaps
+
+- Semantic tokens, cross-file definition, rename, code actions and formatting
+  are not implemented.
+- Compare view is still shallow.
+- The unified server reports no `.xq` symbols while the file has a parse error.
