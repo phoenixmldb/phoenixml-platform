@@ -197,6 +197,7 @@ public sealed class XmlTreeNode : ITreeNode
                 Diff.DiffKind.Added => DiffHighlight.Added,
                 Diff.DiffKind.Removed => DiffHighlight.Removed,
                 Diff.DiffKind.Changed => DiffHighlight.Changed,
+                Diff.DiffKind.Moved => DiffHighlight.Moved,
                 _ => DiffHighlight.None,
             };
         }

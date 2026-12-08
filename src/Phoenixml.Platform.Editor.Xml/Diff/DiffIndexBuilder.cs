@@ -33,6 +33,7 @@ public static class DiffIndexBuilder
                 (DiffSide.Left, DiffKind.Changed) => true,
                 (DiffSide.Right, DiffKind.Added) => true,
                 (DiffSide.Right, DiffKind.Changed) => true,
+                (_, DiffKind.Moved) => true,
                 _ => false,
             };
             if (include) wanted[change.XPath] = change.Kind;

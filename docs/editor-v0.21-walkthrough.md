@@ -75,6 +75,10 @@ the previous (or use the buttons), wrapping at the ends, and the header shows
 `n of N`. Removed and changed nodes come in left-document order, with a changed node
 selected in both panes; added nodes follow.
 
+Elements that exist on both sides but sit at a different position among their siblings are tinted
+blue on both sides and stepped like changes. Only the minimum set of moved children is marked.
+Same-name siblings are matched by position, so reordering those shows as value changes instead.
+
 ## Tests
 
 Headless Avalonia tests now drive the real editor window:
@@ -92,5 +96,5 @@ The LSP tests skip when the server isn't published into
 
 - Semantic tokens, cross-file definition, rename, code actions and formatting
   are not implemented.
-- Compare view does not show child-order changes; it compares set membership and values only.
+- Compare view does not detect moves of same-name siblings (they show as value changes) or moves between different parents.
 - The unified server reports no `.xq` symbols while the file has a parse error.
