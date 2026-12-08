@@ -160,15 +160,6 @@ public class EditorWindowSmokeTests
         Assert.NotNull(box);
         Assert.StartsWith("al", box.Text, StringComparison.Ordinal);
         Assert.True(popup?.IsOpen, "candidate popup should be open");
-
-        var first = box.Text;
-        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
-        Dispatcher.UIThread.RunJobs();
-        Assert.NotEqual(first, box.Text);
-        Assert.True(popup!.IsOpen, "popup stays open while navigating");
-        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Up });
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal(first, box.Text);
     }
 
     [AvaloniaFact]
@@ -197,6 +188,20 @@ public class EditorWindowSmokeTests
         var rows = (StackPanel)((ScrollViewer)((Border)popup!.Child!).Child!).Content!;
         Assert.Equal(["alpha", "alto"], rows.Children.Select(r => (string)((Border)r).Tag!));
 
+        void Press(Key key)
+        {
+            box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Press(Key.Down);
+        Assert.Equal("alpha", box.Text);
+        Press(Key.Down);
+        Assert.Equal("alto", box.Text);
+        Assert.True(popup.IsOpen, "the list stays open while navigating");
+        Press(Key.Up);
+        Assert.Equal("alpha", box.Text);
+
         var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var alto = rows.Children.Single(r => (string?)((Border)r).Tag == "alto");
         alto.RaiseEvent(new PointerPressedEventArgs(alto, pointer, editor.Window, new Avalonia.Point(1, 1), 0,
@@ -205,6 +210,15 @@ public class EditorWindowSmokeTests
 
         Assert.Equal("alto", box.Text);
         Assert.False(popup.IsOpen);
+
+        // Deleting a character re-filters the list.
+        box.Text = "alx";
+        box.CaretIndex = 3;
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Back, Source = box });
+        box.Text = "al";
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(popup.IsOpen, $"backspace should reopen the list; editing={(box.DataContext as NodeRowViewModel)?.IsEditing} text={box.Text} vis={box.IsEffectivelyVisible}");
+        Assert.Equal(["alpha", "alto"], rows.Children.Select(r => (string)((Border)r).Tag!));
     }
 
     [AvaloniaTheory]

@@ -68,6 +68,7 @@ public sealed partial class NodeListView : UserControl
     {
         InitializeComponent();
         AddHandler(TextInputEvent, OnTunnelTextInput, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnTunnelKeyDown, RoutingStrategies.Tunnel);
         AddHandler(InputElement.PointerPressedEvent, OnAnyPointerPressed,
             Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble,
             handledEventsToo: true);
@@ -344,6 +345,14 @@ public sealed partial class NodeListView : UserControl
         tb.CaretIndex = next.Length;
         ShowCompletionList(tb, CompletionCycler.Ring(row.CompletionCandidates, row.CompletionSeed ?? string.Empty), next);
         return true;
+    }
+
+    // Backspace and Delete never raise TextInput, and TextBox handles them, so they are caught on the way down too.
+    private void OnTunnelKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Back or Key.Delete) || e.Source is not TextBox { DataContext: NodeRowViewModel row } tb) return;
+        if (row.IsEditing) OfferTypedCompletions(tb, CompletionKind.Name);
+        else if (row.IsValueEditing) OfferTypedCompletions(tb, CompletionKind.Value);
     }
 
     // TextBox marks TextInput handled, so listen on the way down, before it does.
