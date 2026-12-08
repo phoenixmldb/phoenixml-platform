@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Phoenixml.Platform.Editing;
@@ -17,6 +20,47 @@ public sealed partial class CompareDocsWindow : Window
 {
     /// <summary>Initializes a new <see cref="CompareDocsWindow"/>. Call <see cref="Load"/> before Show.</summary>
     public CompareDocsWindow() => InitializeComponent();
+
+    private IReadOnlyList<DiffStep> _steps = [];
+    private int _current = -1;
+
+    /// <summary>Selects the next difference in both panes, wrapping at the end.</summary>
+    public void GoToNextDifference() => Step(1);
+
+    /// <summary>Selects the previous difference in both panes, wrapping at the start.</summary>
+    public void GoToPreviousDifference() => Step(-1);
+
+    private void Step(int direction)
+    {
+        if (_steps.Count == 0) return;
+        _current = _current < 0
+            ? (direction > 0 ? 0 : _steps.Count - 1)
+            : (_current + direction + _steps.Count) % _steps.Count;
+        var step = _steps[_current];
+        if (step.Left is { } l) this.FindControl<NodeListView>("LeftPane")!.EnsureVisibleAndSelect(l.ToString());
+        if (step.Right is { } r) this.FindControl<NodeListView>("RightPane")!.EnsureVisibleAndSelect(r.ToString());
+        UpdatePosition();
+    }
+
+    private void UpdatePosition()
+    {
+        var text = this.FindControl<TextBlock>("PositionText");
+        if (text is not null)
+            text.Text = _steps.Count == 0 ? string.Empty : _current < 0 ? $"{_steps.Count} to review" : $"{_current + 1} of {_steps.Count}";
+        foreach (var name in new[] { "PreviousButton", "NextButton" })
+            if (this.FindControl<Button>(name) is { } b) b.IsEnabled = _steps.Count > 0;
+    }
+
+    private void Next_Click(object? sender, RoutedEventArgs e) => GoToNextDifference();
+
+    private void Previous_Click(object? sender, RoutedEventArgs e) => GoToPreviousDifference();
+
+    private void Window_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F3) return;
+        Step(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+        e.Handled = true;
+    }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
@@ -46,6 +90,10 @@ public sealed partial class CompareDocsWindow : Window
         var rightPane = this.FindControl<NodeListView>("RightPane")!;
         leftPane.SetProvider(leftProvider);
         rightPane.SetProvider(rightProvider);
+
+        _steps = DiffSteps.Build(left, right, leftIdx, rightIdx);
+        _current = -1;
+        UpdatePosition();
 
         // Wire scroll sync after the window is shown — ListBox inner Scroll is null
         // until the template is applied.

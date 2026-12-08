@@ -21,6 +21,11 @@ public sealed class DiffIndex
 {
     private readonly Dictionary<NodeId, DiffKind> _byId = new();
 
+    private readonly List<NodeId> _ordered = new();
+
+    /// <summary>The tinted nodes in document order.</summary>
+    public IReadOnlyList<NodeId> Ordered => _ordered;
+
     /// <summary>Number of tinted nodes.</summary>
     public int Count => _byId.Count;
 
@@ -33,7 +38,11 @@ public sealed class DiffIndex
     {
         System.ArgumentNullException.ThrowIfNull(entries);
         _byId.Clear();
+        _ordered.Clear();
         foreach (var (id, kind) in entries)
+        {
             _byId[id] = kind;
+            _ordered.Add(id);
+        }
     }
 }

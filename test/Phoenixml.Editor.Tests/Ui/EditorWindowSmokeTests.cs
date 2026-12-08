@@ -381,6 +381,34 @@ public class EditorWindowSmokeTests
     }
 
     [AvaloniaFact]
+    public void CompareWindowStepsThroughDifferencesWithF3()
+    {
+        var left = Phoenixml.Platform.Editor.Xml.XmlDocument.CreateUnsaved("left.xml", "<a><b/><c/></a>");
+        var right = Phoenixml.Platform.Editor.Xml.XmlDocument.CreateUnsaved("right.xml", "<a><d/></a>");
+        var window = new Compare.CompareDocsWindow();
+        window.Load(left, right);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var position = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "PositionText");
+        Assert.Equal("3 to review", position.Text);
+
+        void Press(KeyModifiers mods)
+        {
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F3, KeyModifiers = mods });
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Press(KeyModifiers.None);
+        Assert.Equal("1 of 3", position.Text);
+        Press(KeyModifiers.None);
+        Assert.Equal("2 of 3", position.Text);
+        Press(KeyModifiers.Shift);
+        Assert.Equal("1 of 3", position.Text);
+        Press(KeyModifiers.Shift);
+        Assert.Equal("3 of 3", position.Text);
+    }
+
+    [AvaloniaFact]
     public async Task CompareWithOpensTheDiffWindowForThePickedFile()
     {
         var editor = await LaunchWithAsync("<a><b/></a>").ConfigureAwait(true);

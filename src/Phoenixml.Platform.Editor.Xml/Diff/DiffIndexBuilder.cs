@@ -38,7 +38,7 @@ public static class DiffIndexBuilder
             if (include) wanted[change.XPath] = change.Kind;
         }
 
-        var entries = new Dictionary<NodeId, DiffKind>();
+        var entries = new OrderedEntries();
         if (wanted.Count > 0)
             Walk(doc, doc.Root.Id, wanted, entries);
 
@@ -51,7 +51,7 @@ public static class DiffIndexBuilder
         XmlDocument doc,
         NodeId id,
         IReadOnlyDictionary<string, DiffKind> wanted,
-        Dictionary<NodeId, DiffKind> entries)
+        OrderedEntries entries)
     {
         var node = doc.Resolve(id);
         if (node is null) return;
@@ -60,7 +60,7 @@ public static class DiffIndexBuilder
         {
             var xpath = XPathBuilder.Build(doc, id);
             if (wanted.TryGetValue(xpath, out var kind))
-                entries[id] = kind;
+                entries.Add(id, kind);
 
             foreach (var attrId in el.Attributes)
             {
@@ -68,7 +68,7 @@ public static class DiffIndexBuilder
                 {
                     var attrXpath = XPathBuilder.Build(doc, attrId);
                     if (wanted.TryGetValue(attrXpath, out var attrKind))
-                        entries[attrId] = attrKind;
+                        entries.Add(attrId, attrKind);
                 }
             }
 
@@ -81,4 +81,25 @@ public static class DiffIndexBuilder
                 Walk(doc, childId, wanted, entries);
         }
     }
+}
+
+/// <summary>Collects entries in the order they are added; enumerating a plain dictionary does not promise that.</summary>
+internal sealed class OrderedEntries : IReadOnlyDictionary<NodeId, DiffKind>
+{
+    private readonly List<KeyValuePair<NodeId, DiffKind>> _list = new();
+    private readonly Dictionary<NodeId, DiffKind> _map = new();
+
+    public void Add(NodeId id, DiffKind kind)
+    {
+        if (_map.TryAdd(id, kind)) _list.Add(new(id, kind));
+    }
+
+    public DiffKind this[NodeId key] => _map[key];
+    public IEnumerable<NodeId> Keys => _map.Keys;
+    public IEnumerable<DiffKind> Values => _map.Values;
+    public int Count => _list.Count;
+    public bool ContainsKey(NodeId key) => _map.ContainsKey(key);
+    public bool TryGetValue(NodeId key, out DiffKind value) => _map.TryGetValue(key, out value);
+    public IEnumerator<KeyValuePair<NodeId, DiffKind>> GetEnumerator() => _list.GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
