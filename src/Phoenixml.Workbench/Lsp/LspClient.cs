@@ -45,8 +45,39 @@ public sealed class LspClient : IAsyncDisposable
     }
 
     /// <summary>Performs the <c>initialize</c> handshake.</summary>
-    public Task InitializeAsync() =>
-        _rpc.InvokeWithParameterObjectAsync<object>("initialize", new { processId = Environment.ProcessId, rootUri = (string?)null, capabilities = new { } });
+    public async Task<string[]> InitializeAsync()
+    {
+        var result = await _rpc.InvokeWithParameterObjectAsync<System.Text.Json.JsonElement>("initialize", new
+        {
+            processId = Environment.ProcessId,
+            rootUri = (string?)null,
+            capabilities = new
+            {
+                textDocument = new
+                {
+                    semanticTokens = new
+                    {
+                        requests = new { full = true },
+                        tokenTypes = LspSemanticTokens.KnownTypes,
+                        tokenModifiers = Array.Empty<string>(),
+                        formats = LspSemanticTokens.Formats,
+                    },
+                },
+            },
+        }).ConfigureAwait(false);
+        return LspSemanticTokens.ReadLegend(result);
+    }
+
+    /// <summary>Requests the semantic tokens of a whole document as raw relative-encoded data.</summary>
+    public async Task<int[]?> RequestSemanticTokensAsync(string uri)
+    {
+        var result = await _rpc.InvokeWithParameterObjectAsync<System.Text.Json.JsonElement?>("textDocument/semanticTokens/full",
+            new { textDocument = new LspTextDocumentIdentifier(uri) }).ConfigureAwait(false);
+        if (result is not { ValueKind: System.Text.Json.JsonValueKind.Object } r
+            || !r.TryGetProperty("data", out var data)
+            || data.ValueKind != System.Text.Json.JsonValueKind.Array) return null;
+        return data.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+    }
 
     /// <summary>Sends the <c>initialized</c> notification after <see cref="InitializeAsync"/>.</summary>
     public Task NotifyInitializedAsync() =>

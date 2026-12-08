@@ -39,6 +39,12 @@ Ctrl+. lists the server's code actions for the selection or caret and applies th
 server offers them for XSLT only: extract template (with a selection) and inline variable (caret on a
 local variable). Edits for other files are skipped and reported, as with rename.
 
+### Semantic highlighting
+
+XQuery and XSLT text views colour namespaces, functions, variables, keywords, strings and numbers from the
+language server's semantic tokens, layered over the lexical highlighting. Colours refresh 300 ms after you
+stop typing. They are fixed, not theme-aware.
+
 ### LSP client fixes
 
 The client had never worked against this server. Fixed:
