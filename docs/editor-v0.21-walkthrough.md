@@ -43,6 +43,11 @@ The client had never worked against this server. Fixed:
 
 Uses the injectable `IFileDialog` like the other file commands, so it can be tested.
 
+The compare window steps through differences: **F3** goes to the next, **Shift+F3** to
+the previous (or use the buttons), wrapping at the ends, and the header shows
+`n of N`. Removed and changed nodes come in left-document order, with a changed node
+selected in both panes; added nodes follow.
+
 ## Tests
 
 Headless Avalonia tests now drive the real editor window:
@@ -60,5 +65,5 @@ The LSP tests skip when the server isn't published into
 
 - Semantic tokens, cross-file definition, rename, code actions and formatting
   are not implemented.
-- Compare view is still shallow.
+- Compare view does not show child-order changes; it compares set membership and values only.
 - The unified server reports no `.xq` symbols while the file has a parse error.
