@@ -45,6 +45,13 @@ XQuery and XSLT text views colour namespaces, functions, variables, keywords, st
 language server's semantic tokens, layered over the lexical highlighting. Colours refresh 300 ms after you
 stop typing. They are fixed, not theme-aware.
 
+### Format document (Shift+Alt+F)
+
+In an XSLT text view, Shift+Alt+F re-indents the document through the language server as one undoable
+edit. Only whitespace between tags changes: start tags, comments and text content are kept as written,
+and `xsl:text` and `xml:space="preserve"` elements are left alone. XQuery formatting is not implemented.
+Needs the server from phoenixml PR #176.
+
 ### LSP client fixes
 
 The client had never worked against this server. Fixed:

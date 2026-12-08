@@ -154,6 +154,11 @@ public sealed class LspClient : IAsyncDisposable
         _rpc.InvokeWithParameterObjectAsync<LspCodeAction[]?>("textDocument/codeAction",
             new LspCodeActionParams(new LspTextDocumentIdentifier(uri), range, new LspCodeActionContext([])));
 
+    /// <summary>Requests the edits that format the whole document.</summary>
+    public Task<LspTextEdit[]?> RequestFormattingAsync(string uri, int tabSize, bool insertSpaces) =>
+        _rpc.InvokeWithParameterObjectAsync<LspTextEdit[]?>("textDocument/formatting",
+            new LspFormattingParams(new LspTextDocumentIdentifier(uri), new LspFormattingOptions(tabSize, insertSpaces)));
+
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {

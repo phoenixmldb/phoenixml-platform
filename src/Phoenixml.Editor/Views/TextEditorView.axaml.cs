@@ -222,6 +222,13 @@ public sealed partial class TextEditorView : UserControl
             return;
         }
 
+        if (e.Key == Key.F && e.KeyModifiers == (KeyModifiers.Shift | KeyModifiers.Alt))
+        {
+            e.Handled = true;
+            await FormatDocumentAsync();
+            return;
+        }
+
         if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
@@ -259,6 +266,31 @@ public sealed partial class TextEditorView : UserControl
         var msg = $"Renamed '{current}' to '{newName}' ({applied} edit{(applied == 1 ? "" : "s")})";
         if (otherFiles > 0) msg += $"; {otherFiles} other file{(otherFiles == 1 ? "" : "s")} not changed";
         RenameCompleted?.Invoke(this, msg);
+    }
+
+    /// <summary>Shift+Alt+F: formats the document through the language server as one undoable edit.</summary>
+    public async Task FormatDocumentAsync()
+    {
+        if (_session is null) return;
+        var editor = this.FindControl<TextEditor>("Editor")!;
+        var edits = await _session.RequestFormattingAsync().ConfigureAwait(true);
+        if (edits.Length == 0)
+        {
+            RenameCompleted?.Invoke(this, "Nothing to format");
+            return;
+        }
+
+        var caret = editor.CaretOffset;
+        var doc = editor.Document;
+        doc.BeginUpdate();
+        try
+        {
+            foreach (var (offset, length, text) in LspTextEditApplier.ToReplacements(doc.Text, edits))
+                doc.Replace(offset, length, text);
+        }
+        finally { doc.EndUpdate(); }
+        editor.CaretOffset = Math.Min(caret, doc.TextLength);
+        RenameCompleted?.Invoke(this, "Formatted document");
     }
 
     private (int Applied, int OtherFiles) ApplyWorkspaceEdit(TextEditor editor, LspWorkspaceEdit edit)
