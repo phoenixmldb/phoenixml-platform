@@ -71,10 +71,10 @@ public class EditorWindowSmokeTests
         Assert.True(System.Text.RegularExpressions.Regex.Count(xml, "<b ") == 2, xml);
     }
 
-    private sealed class FixedFileDialog(string path) : IFileDialog
+    private sealed class FixedFileDialog(string? path) : IFileDialog
     {
         public Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter> filters, CancellationToken ct)
-            => Task.FromResult<string?>(path);
+            => Task.FromResult(path);
 
         public Task<string?> SaveFileAsync(string title, string defaultExtension, IReadOnlyList<FileFilter> filters, CancellationToken ct)
             => Task.FromResult<string?>(null);
@@ -313,6 +313,46 @@ public class EditorWindowSmokeTests
         var panes = window.GetVisualDescendants().OfType<NodeListView>().ToArray();
         Assert.Equal(2, panes.Length);
         Assert.All(panes, p => Assert.NotNull(p.Provider));
+    }
+
+    [AvaloniaFact]
+    public async Task CompareWithOpensTheDiffWindowForThePickedFile()
+    {
+        var editor = await LaunchWithAsync("<a><b/></a>").ConfigureAwait(true);
+        var other = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        await File.WriteAllTextAsync(other, "<a><b/><c/></a>", TestContext.Current.CancellationToken).ConfigureAwait(true);
+        editor.FileDialog = new FixedFileDialog(other);
+
+        await editor.CompareWithFileAsync().ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+
+        var window = Assert.Single(editor.Window.OwnedWindows.OfType<Compare.CompareDocsWindow>());
+        var header = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "HeaderText");
+        Assert.Contains("1 difference(s)", header.Text, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task CompareWithCancelledPickerOpensNothing()
+    {
+        var editor = await LaunchWithAsync("<a/>").ConfigureAwait(true);
+        editor.FileDialog = new FixedFileDialog(null);
+
+        await editor.CompareWithFileAsync().ConfigureAwait(true);
+
+        Assert.Empty(editor.Window.OwnedWindows);
+    }
+
+    [AvaloniaFact]
+    public async Task CompareWithMalformedFileReportsFailureInsteadOfOpeningAWindow()
+    {
+        var editor = await LaunchWithAsync("<a/>").ConfigureAwait(true);
+        var bad = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        await File.WriteAllTextAsync(bad, "<a><b></a>", TestContext.Current.CancellationToken).ConfigureAwait(true);
+        editor.FileDialog = new FixedFileDialog(bad);
+
+        await editor.CompareWithFileAsync().ConfigureAwait(true);
+
+        Assert.Empty(editor.Window.OwnedWindows);
     }
 
     // The editor build publishes the unified server into its own tools/ folder; point the
