@@ -128,6 +128,57 @@ public class LspViewTests
     }
 
     [AvaloniaFact]
+    public async Task XQueryViewUsesTheEditorBufferWhileDebugging()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xq");
+        var input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        const string Query = "for $x in (1, 2, 3)\nreturn $x + 1";
+        await File.WriteAllTextAsync(path, "not the editor buffer", ct).ConfigureAwait(true);
+        await File.WriteAllTextAsync(input, "<root/>", ct).ConfigureAwait(true);
+        var doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);
+        doc.ReplaceAll(Query);
+        using var process = new LspServerProcess(exe!);
+        var session = LspSession.FromProcess(doc, process);
+        await using var _ = session.ConfigureAwait(true);
+        await session.StartAsync().ConfigureAwait(true);
+
+        var view = new TextEditorView();
+        var window = new Window { Content = view };
+        window.Show();
+        view.Bind(doc, session);
+        var editor = view.FindControl<TextEditor>("Editor")!;
+        editor.CaretOffset = editor.Document.GetOffset(2, 1);
+        await view.ToggleBreakpointAsync().ConfigureAwait(true);
+        Assert.Contains(2, view.BreakpointLines);
+        var sawPause = false;
+        var completed = new TaskCompletionSource<XsltDebugResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        view.RenameCompleted += (_, message) =>
+        {
+            if (message.StartsWith("Paused at line 2:", StringComparison.Ordinal))
+                sawPause = true;
+        };
+        view.DebugCompleted += (_, result) => completed.TrySetResult(result);
+
+        await view.StartDebuggingAsync(exe!, input).WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!completed.Task.IsCompleted && DateTime.UtcNow < deadline)
+        {
+            if (sawPause)
+            {
+                await view.ContinueDebuggingAsync().ConfigureAwait(true);
+                sawPause = false;
+            }
+            await Task.Delay(20, ct).ConfigureAwait(true);
+        }
+
+        var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(true);
+        Assert.Equal("234", result.Output);
+    }
+
+    [AvaloniaFact]
     public async Task FormatDocumentReindentsTheBuffer()
     {
         var exe = ServerPath();

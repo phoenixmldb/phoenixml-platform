@@ -83,7 +83,7 @@ public sealed partial class TextEditorView : UserControl
             _ = RefreshSemanticTokensAsync();
         }
         editor.TextArea.TextView.LineTransformers.Remove(_debugLines);
-        if (document.Kind == DocumentKind.Xslt)
+        if (IsDebuggable(document.Kind))
             editor.TextArea.TextView.LineTransformers.Add(_debugLines);
 
         editor.Document.TextChanged += OnEditorTextChanged;
@@ -247,14 +247,14 @@ public sealed partial class TextEditorView : UserControl
             return;
         }
 
-        if (e.Key == Key.F9 && e.KeyModifiers == KeyModifiers.None && _document?.Kind == DocumentKind.Xslt)
+        if (e.Key == Key.F9 && e.KeyModifiers == KeyModifiers.None && IsDebuggable(_document?.Kind))
         {
             e.Handled = true;
             await ToggleBreakpointAsync();
             return;
         }
 
-        if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None && _document?.Kind == DocumentKind.Xslt)
+        if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None && IsDebuggable(_document?.Kind))
         {
             e.Handled = true;
             if (_debugging) await ContinueDebuggingAsync();
@@ -283,10 +283,10 @@ public sealed partial class TextEditorView : UserControl
     /// <summary>Raised after a rename or code action with a one-line summary for the status bar.</summary>
     public event EventHandler<string>? RenameCompleted;
 
-    /// <summary>Raised when the user presses F5 on an XSLT document and no debug session is active.</summary>
+    /// <summary>Raised when the user presses F5 on a debuggable document and no debug session is active.</summary>
     public event EventHandler? DebugLaunchRequested;
 
-    /// <summary>Raised when the running transform produces output or an error.</summary>
+    /// <summary>Raised when the running query or transform produces output or an error.</summary>
     public event EventHandler<XsltDebugResult>? DebugCompleted;
 #pragma warning restore CA1003
 
@@ -306,7 +306,7 @@ public sealed partial class TextEditorView : UserControl
     /// <summary>Adds or removes a breakpoint at the caret line.</summary>
     public async Task ToggleBreakpointAsync()
     {
-        if (_document?.Kind != DocumentKind.Xslt) return;
+        if (!IsDebuggable(_document?.Kind)) return;
         var line = this.FindControl<TextEditor>("Editor")!.TextArea.Caret.Line;
         var lines = CurrentBreakpoints;
         if (!lines.Add(line)) lines.Remove(line);
@@ -319,14 +319,15 @@ public sealed partial class TextEditorView : UserControl
             : $"Breakpoint removed from line {line}");
     }
 
-    /// <summary>Launches the bound stylesheet with an input XML file and polls until completion.</summary>
+    /// <summary>Launches the bound XSLT stylesheet or XQuery with an input XML file.</summary>
     public async Task StartDebuggingAsync(string serverPath, string inputPath)
     {
-        if (_document?.Kind != DocumentKind.Xslt) return;
-        var stylesheet = _document.Source?.IsFile == true ? _document.Source.LocalPath : string.Empty;
-        if (string.IsNullOrWhiteSpace(stylesheet))
+        var document = _document;
+        if (!IsDebuggable(document?.Kind)) return;
+        var source = document!.Source?.IsFile == true ? document.Source.LocalPath : string.Empty;
+        if (string.IsNullOrWhiteSpace(source))
         {
-            RenameCompleted?.Invoke(this, "Debug: save the stylesheet before starting");
+            RenameCompleted?.Invoke(this, "Debug: save the source before starting");
             return;
         }
 
@@ -335,7 +336,7 @@ public sealed partial class TextEditorView : UserControl
         try
         {
             _debugAdapter = await XsltDebugAdapter.StartAsync(
-                serverPath, stylesheet, _document.Text, inputPath, CurrentBreakpoints,
+                serverPath, source, document.Text, inputPath, CurrentBreakpoints,
                 frame => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (generation != Interlocked.Read(ref _debugGeneration)) return;
@@ -352,7 +353,7 @@ public sealed partial class TextEditorView : UserControl
                     _debugAdapter = null;
                     if (adapter is not null) _ = adapter.DisposeAsync().AsTask();
                     DebugCompleted?.Invoke(this, result);
-                })).ConfigureAwait(true);
+                }), language: document.Kind == DocumentKind.XQuery ? "xquery" : "xslt").ConfigureAwait(true);
             _debugging = true;
             RenameCompleted?.Invoke(this, "Debugging started — F5 continues, Shift+F5 stops");
         }
@@ -388,6 +389,9 @@ public sealed partial class TextEditorView : UserControl
         _debugLines.SetPausedLine(line);
         this.FindControl<TextEditor>("Editor")?.TextArea.TextView.Redraw();
     }
+
+    private static bool IsDebuggable(DocumentKind? kind) =>
+        kind is DocumentKind.Xslt or DocumentKind.XQuery;
 
     /// <summary>F2: renames the symbol at the caret through the language server.</summary>
     public async Task RenameSymbolAsync()

@@ -117,12 +117,13 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             await Phoenixml.Editor.Menus.OptionsDialog.ShowAsync(owner, Settings);
     }
 
-    /// <summary>Prompts for input XML and starts debugging the active XSLT document.</summary>
+    /// <summary>Prompts for input XML and starts debugging the active XSLT or XQuery document.</summary>
     internal async Task StartDebuggingAsync()
     {
-        if (_state.ActiveDocument is not Phoenixml.Platform.Editor.Text.TextDocument { Kind: DocumentKind.Xslt })
+        if (_state.ActiveDocument is not Phoenixml.Platform.Editor.Text.TextDocument
+            { Kind: DocumentKind.Xslt or DocumentKind.XQuery } document)
         {
-            NotifyAction("Debug: open an XSLT document first");
+            NotifyAction("Debug: open an XSLT or XQuery document first");
             return;
         }
 
@@ -131,7 +132,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             [new Phoenixml.Workbench.IO.FileFilter("XML files", ["*.xml", "*.xsd", "*.xhtml"]), new Phoenixml.Workbench.IO.FileFilter("All files", ["*.*"])],
             CancellationToken.None);
         if (input is null) return;
-        var server = _lspRegistry.PathFor(DocumentKind.Xslt);
+        var server = _lspRegistry.PathFor(document.Kind);
         if (server is null || !File.Exists(server))
         {
             NotifyAction($"Debug server not found ({server ?? "unsupported"})");
@@ -223,7 +224,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             var kind = output.TrimStart().StartsWith('<') ? DocumentKind.Xml : DocumentKind.Unknown;
             _state.OpenDocument(Phoenixml.Platform.Editor.Text.TextDocument.CreateUnsaved(
                 "debug-result" + (kind == DocumentKind.Xml ? ".xml" : ".txt"), kind, output));
-            NotifyAction("Debug transform completed");
+            NotifyAction("Debug execution completed");
         };
         _textEditor.ReferencesRequested += (_, refs) =>
         {
