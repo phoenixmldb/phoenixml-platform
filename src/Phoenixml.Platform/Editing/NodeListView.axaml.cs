@@ -329,7 +329,8 @@ public sealed partial class NodeListView : UserControl
     {
         if (CompletionProvider is null) return false;
 
-        row.CompletionCandidates ??= CompletionProvider(row.Node, kind);
+        // An empty result is not cached: the schema may still be binding, so the next Tab should ask again.
+        if (row.CompletionCandidates is null or { Count: 0 }) row.CompletionCandidates = CompletionProvider(row.Node, kind);
         var typed = tb.Text ?? string.Empty;
         if (row.LastCompletion is null || !string.Equals(typed, row.LastCompletion, StringComparison.Ordinal))
             row.CompletionSeed = typed;
