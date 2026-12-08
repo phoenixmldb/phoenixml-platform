@@ -140,12 +140,18 @@ public class EditorWindowSmokeTests
         Dispatcher.UIThread.RunJobs();
 
         var box = tree.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Text == "alpha");
-        box.Text = "al";
-        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Tab });
-        Dispatcher.UIThread.RunJobs();
-
         var popupField = typeof(NodeListView).GetField("_completionPopup", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var popup = (Popup?)popupField.GetValue(tree);
+        // The schema binds asynchronously after the document opens, so retry Tab until candidates exist.
+        for (var i = 0; i < 100 && popup?.IsOpen != true; i++)
+        {
+            box.Text = "al";
+            box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Tab });
+            Dispatcher.UIThread.RunJobs();
+            popup = (Popup?)popupField.GetValue(tree);
+            if (popup?.IsOpen != true) await Task.Delay(50, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
         Assert.StartsWith("al", box.Text, StringComparison.Ordinal);
         Assert.True(popup?.IsOpen, "candidate popup should be open");
     }
