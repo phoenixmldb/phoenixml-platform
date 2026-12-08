@@ -67,6 +67,7 @@ public sealed partial class NodeListView : UserControl
     public NodeListView()
     {
         InitializeComponent();
+        AddHandler(TextInputEvent, OnTunnelTextInput, RoutingStrategies.Tunnel);
         AddHandler(InputElement.PointerPressedEvent, OnAnyPointerPressed,
             Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble,
             handledEventsToo: true);
@@ -345,16 +346,56 @@ public sealed partial class NodeListView : UserControl
         return true;
     }
 
+    // TextBox marks TextInput handled, so listen on the way down, before it does.
+    private void OnTunnelTextInput(object? sender, TextInputEventArgs e)
+    {
+        if (e.Source is not TextBox { DataContext: NodeRowViewModel row } tb) return;
+        if (row.IsEditing) OfferTypedCompletions(tb, CompletionKind.Name);
+        else if (row.IsValueEditing) OfferTypedCompletions(tb, CompletionKind.Value);
+    }
+
+    // Opens the list as the user types. It runs after the key press so the TextBox already holds the new text.
+    private void OfferTypedCompletions(object? sender, CompletionKind kind)
+    {
+        if (sender is not TextBox tb || tb.DataContext is not NodeRowViewModel row || CompletionProvider is null) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            var candidates = row.CompletionCandidates is { Count: > 0 } cached ? cached : CompletionProvider(row.Node, kind);
+            row.CompletionCandidates = candidates;
+            var typed = tb.Text ?? string.Empty;
+            row.CompletionSeed = typed;
+            row.LastCompletion = null;
+            var ring = typed.Length == 0 ? [] : CompletionCycler.Ring(candidates, typed);
+            if (ring.Count == 0 || (ring.Count == 1 && ring[0] == typed)) HideCompletionList();
+            else ShowCompletionList(tb, ring, null);
+        });
+    }
+
+    private TextBox? _completionAnchor;
+
+    // A click on a row fills the editor. Handled here so the editor keeps focus and does not commit.
+    private void CompletionRow_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Border { Tag: string chosen }) return;
+        if (_completionAnchor is not { DataContext: NodeRowViewModel row } anchor) return;
+        row.LastCompletion = chosen;
+        anchor.Text = chosen;
+        anchor.CaretIndex = chosen.Length;
+        anchor.Focus();
+        HideCompletionList();
+        e.Handled = true;
+    }
+
     private Popup? _completionPopup;
     private bool IsCompletionListOpen => _completionPopup is { IsOpen: true };
-    private ListBox? _completionList;
+    private StackPanel? _completionRows;
 
-    // Display-only: the popup never takes focus, so the inline editor keeps the keyboard.
-    private void ShowCompletionList(TextBox anchor, IReadOnlyList<string> ring, string current)
+    // The rows are plain borders, not a ListBox: the popup never takes focus, so the inline editor keeps the keyboard.
+    private void ShowCompletionList(TextBox anchor, IReadOnlyList<string> ring, string? current)
     {
         if (_completionPopup is null)
         {
-            _completionList = new ListBox { Focusable = false, MaxHeight = 200, MinWidth = 120 };
+            _completionRows = new StackPanel { MinWidth = 120 };
             _completionPopup = new Popup
             {
                 Child = new Border
@@ -362,16 +403,30 @@ public sealed partial class NodeListView : UserControl
                     BorderThickness = new Thickness(1),
                     BorderBrush = Brushes.Gray,
                     Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x26)),
-                    Child = _completionList,
+                    MaxHeight = 200,
+                    Child = new ScrollViewer { Content = _completionRows },
                 },
                 Placement = PlacementMode.Bottom,
                 IsLightDismissEnabled = false,
             };
         }
 
+        _completionAnchor = anchor;
         _completionPopup.PlacementTarget = anchor;
-        _completionList!.ItemsSource = ring;
-        _completionList.SelectedItem = current;
+        _completionRows!.Children.Clear();
+        foreach (var candidate in ring)
+        {
+            var row = new Border
+            {
+                Tag = candidate,
+                Padding = new Thickness(6, 2),
+                Background = candidate == current ? new SolidColorBrush(Color.FromRgb(0x09, 0x47, 0x71)) : Brushes.Transparent,
+                Child = new TextBlock { Text = candidate, Foreground = Brushes.White },
+            };
+            row.PointerPressed += CompletionRow_PointerPressed;
+            _completionRows.Children.Add(row);
+        }
+
         _completionPopup.IsOpen = true;
     }
 
