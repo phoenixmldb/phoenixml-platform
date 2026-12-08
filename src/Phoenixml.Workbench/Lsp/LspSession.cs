@@ -219,6 +219,17 @@ public sealed class LspSession : IAsyncDisposable
         catch (StreamJsonRpc.RemoteRpcException) { return []; }
     }
 
+    /// <summary>Requests the edits that format the document; empty when it is already formatted or unsupported.</summary>
+    public async Task<LspTextEdit[]> RequestFormattingAsync(int tabSize = 2, bool insertSpaces = true)
+    {
+        if (!await IsReadyAsync().ConfigureAwait(false)) return [];
+        try
+        {
+            return await _client.RequestFormattingAsync(DocumentUri, tabSize, insertSpaces).ConfigureAwait(false) ?? [];
+        }
+        catch (StreamJsonRpc.RemoteRpcException) { return []; }
+    }
+
     /// <summary>The URI the server knows this document by.</summary>
     public string DocumentUri => _doc.Source?.AbsoluteUri ?? $"untitled:{_doc.Id}";
 

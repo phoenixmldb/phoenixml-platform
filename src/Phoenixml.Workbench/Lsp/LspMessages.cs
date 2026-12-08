@@ -111,6 +111,14 @@ public sealed record LspCodeAction(
     [property: JsonPropertyName("kind")] string? Kind,
     [property: JsonPropertyName("edit")] LspWorkspaceEdit? Edit);
 
+public sealed record LspFormattingParams(
+    [property: JsonPropertyName("textDocument")] LspTextDocumentIdentifier TextDocument,
+    [property: JsonPropertyName("options")] LspFormattingOptions Options);
+
+public sealed record LspFormattingOptions(
+    [property: JsonPropertyName("tabSize")] int TabSize,
+    [property: JsonPropertyName("insertSpaces")] bool InsertSpaces);
+
 public sealed record LspRenameParams(
     [property: JsonPropertyName("textDocument")] LspTextDocumentIdentifier TextDocument,
     [property: JsonPropertyName("position")] LspPosition Position,

@@ -125,4 +125,22 @@ public class LanguageServerFeatureTests
         Assert.Contains(tokens, t => t.Type == "variable" && t.Line == 0);
         Assert.Contains(tokens, t => t.Type == "keyword");
     }
+
+    [Fact]
+    public async Task XsltFormattingReindentsThroughTheRealServer()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xsl");
+        const string Xsl = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">\n<xsl:template match=\"/\">\n<out/></xsl:template>\n</xsl:stylesheet>";
+        await File.WriteAllTextAsync(path, Xsl, ct).ConfigureAwait(true);
+        var doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);
+        using var process = new LspServerProcess(exe!);
+        await using var session = LspSession.FromProcess(doc, process);
+        await session.StartAsync().ConfigureAwait(true);
+        var edits = await session.RequestFormattingAsync().WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(true);
+        var result = LspTextEditApplier.Apply(Xsl, edits);
+        Assert.Contains("\n  <xsl:template match=\"/\">\n    <out/>\n  </xsl:template>\n", result, StringComparison.Ordinal);
+    }
 }
