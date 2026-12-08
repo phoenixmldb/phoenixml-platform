@@ -11,14 +11,14 @@ using System.Threading.Tasks;
 
 namespace Phoenixml.Workbench.Debugging;
 
-/// <summary>A paused template-level XSLT debugger frame.</summary>
+/// <summary>A paused source-level debugger frame.</summary>
 public sealed record XsltDebugFrame(int Line, string Name, string SourceFile);
 
-/// <summary>The result of an XSLT debug run.</summary>
+/// <summary>The result of an XML query or transform debug run.</summary>
 public sealed record XsltDebugResult(string? Output, string? Error);
 
 /// <summary>
-/// Starts the language-server executable in its isolated <c>--dap</c> mode and drives one transform.
+/// Starts the language-server executable in its isolated <c>--dap</c> mode and drives one query or transform.
 /// </summary>
 public sealed class XsltDebugAdapter : IAsyncDisposable
 {
@@ -52,13 +52,15 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
     /// <summary>Starts a DAP process, sets breakpoints, and starts the transform.</summary>
     public static async Task<XsltDebugAdapter> StartAsync(
         string executable, string stylesheet, string stylesheetText, string input, IEnumerable<int> breakpoints,
-        Action<XsltDebugFrame>? onPaused = null, Action<XsltDebugResult>? onCompleted = null)
+        Action<XsltDebugFrame>? onPaused = null, Action<XsltDebugResult>? onCompleted = null,
+        string language = "xslt")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(executable);
         ArgumentException.ThrowIfNullOrWhiteSpace(stylesheet);
         ArgumentNullException.ThrowIfNull(stylesheetText);
         ArgumentException.ThrowIfNullOrWhiteSpace(input);
         ArgumentNullException.ThrowIfNull(breakpoints);
+        ArgumentException.ThrowIfNullOrWhiteSpace(language);
         if (!File.Exists(executable)) throw new FileNotFoundException("Debug server executable not found", executable);
 
         var process = StartProcess(executable);
@@ -74,12 +76,18 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
             if (onPaused is not null) adapter.Paused += (_, frame) => onPaused(frame);
             if (onCompleted is not null) adapter.Completed += (_, result) => onCompleted(result);
             await client.RequestAsync("initialize").ConfigureAwait(false);
-            await client.RequestAsync("launch", new JsonObject
+            var launch = new JsonObject { ["input"] = input, ["language"] = language };
+            if (language.Equals("xquery", StringComparison.OrdinalIgnoreCase))
             {
-                ["stylesheet"] = stylesheet,
-                ["stylesheetText"] = stylesheetText,
-                ["input"] = input,
-            }).ConfigureAwait(false);
+                launch["source"] = stylesheet;
+                launch["sourceText"] = stylesheetText;
+            }
+            else
+            {
+                launch["stylesheet"] = stylesheet;
+                launch["stylesheetText"] = stylesheetText;
+            }
+            await client.RequestAsync("launch", launch).ConfigureAwait(false);
             await adapter._initialized.Task.WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
             await adapter.SetBreakpointsAsync(breakpoints).ConfigureAwait(false);
             await client.RequestAsync("configurationDone").ConfigureAwait(false);

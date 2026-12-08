@@ -173,4 +173,39 @@ public class LanguageServerFeatureTests
         Assert.Contains("<line>a</line>", result.Output, StringComparison.Ordinal);
         Assert.Null(result.Error);
     }
+
+    [Fact]
+    public async Task XQueryDebugAdapterPausesAndRunsToOutput()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xq");
+        var input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        const string Query = "for $x in (1, 2, 3)\nreturn $x + 1";
+        await File.WriteAllTextAsync(path, "not the editor buffer", ct).ConfigureAwait(true);
+        await File.WriteAllTextAsync(input, "<root/>", ct).ConfigureAwait(true);
+        var paused = new TaskCompletionSource<XsltDebugFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completed = new TaskCompletionSource<XsltDebugResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var adapter = await XsltDebugAdapter.StartAsync(
+            exe!, path, Query, input, [2],
+            frame => paused.TrySetResult(frame),
+            result => completed.TrySetResult(result),
+            language: "xquery").WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        await using var _ = adapter.ConfigureAwait(true);
+        var frame = await paused.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        Assert.Equal(2, frame.Line);
+
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!completed.Task.IsCompleted && DateTime.UtcNow < deadline)
+        {
+            await adapter.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(true);
+            await Task.Delay(20, ct).ConfigureAwait(true);
+        }
+
+        var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(true);
+        Assert.Equal("234", result.Output);
+        Assert.Null(result.Error);
+    }
 }
