@@ -97,6 +97,20 @@ public sealed record LspReferenceParams(
     [property: JsonPropertyName("position")] LspPosition Position,
     [property: JsonPropertyName("context")] LspReferenceContext Context);
 
+public sealed record LspCodeActionParams(
+    [property: JsonPropertyName("textDocument")] LspTextDocumentIdentifier TextDocument,
+    [property: JsonPropertyName("range")] LspRange Range,
+    [property: JsonPropertyName("context")] LspCodeActionContext Context);
+
+public sealed record LspCodeActionContext(
+    [property: JsonPropertyName("diagnostics")] LspDiagnostic[] Diagnostics);
+
+/// <summary>A code action; <c>Edit</c> is null for command-only actions, which the editor cannot run.</summary>
+public sealed record LspCodeAction(
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("kind")] string? Kind,
+    [property: JsonPropertyName("edit")] LspWorkspaceEdit? Edit);
+
 public sealed record LspRenameParams(
     [property: JsonPropertyName("textDocument")] LspTextDocumentIdentifier TextDocument,
     [property: JsonPropertyName("position")] LspPosition Position,

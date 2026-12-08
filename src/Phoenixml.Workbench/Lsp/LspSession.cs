@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -191,6 +192,18 @@ public sealed class LspSession : IAsyncDisposable
             return await _client.RequestRenameAsync(uri, line, character, newName).ConfigureAwait(false);
         }
         catch (StreamJsonRpc.RemoteRpcException) { return null; }
+    }
+
+    /// <summary>Requests the code actions that carry an edit for a range; empty when there are none.</summary>
+    public async Task<LspCodeAction[]> RequestCodeActionsAsync(LspRange range)
+    {
+        if (!await IsReadyAsync().ConfigureAwait(false)) return [];
+        try
+        {
+            var actions = await _client.RequestCodeActionsAsync(DocumentUri, range).ConfigureAwait(false);
+            return actions?.Where(a => a.Edit?.Changes is { Count: > 0 }).ToArray() ?? [];
+        }
+        catch (StreamJsonRpc.RemoteRpcException) { return []; }
     }
 
     /// <summary>The URI the server knows this document by.</summary>

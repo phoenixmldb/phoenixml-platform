@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -178,6 +180,13 @@ public sealed partial class TextEditorView : UserControl
             return;
         }
 
+        if (e.Key == Key.OemPeriod && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            await ShowCodeActionsAsync();
+            return;
+        }
+
         if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
@@ -189,7 +198,7 @@ public sealed partial class TextEditorView : UserControl
     public Func<string, Task<string?>>? PromptForName { get; set; }
 
 #pragma warning disable CA1003
-    /// <summary>Raised after a rename with a one-line summary for the status bar.</summary>
+    /// <summary>Raised after a rename or code action with a one-line summary for the status bar.</summary>
     public event EventHandler<string>? RenameCompleted;
 #pragma warning restore CA1003
 
@@ -211,11 +220,19 @@ public sealed partial class TextEditorView : UserControl
             return;
         }
 
+        var (applied, otherFiles) = ApplyWorkspaceEdit(editor, edit);
+        var msg = $"Renamed '{current}' to '{newName}' ({applied} edit{(applied == 1 ? "" : "s")})";
+        if (otherFiles > 0) msg += $"; {otherFiles} other file{(otherFiles == 1 ? "" : "s")} not changed";
+        RenameCompleted?.Invoke(this, msg);
+    }
+
+    private (int Applied, int OtherFiles) ApplyWorkspaceEdit(TextEditor editor, LspWorkspaceEdit edit)
+    {
         var applied = 0;
         var otherFiles = 0;
-        foreach (var (uri, edits) in edit.Changes)
+        foreach (var (uri, edits) in edit.Changes ?? [])
         {
-            if (!string.Equals(uri, _session.DocumentUri, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(uri, _session!.DocumentUri, StringComparison.OrdinalIgnoreCase))
             {
                 otherFiles++;
                 continue;
@@ -232,9 +249,38 @@ public sealed partial class TextEditorView : UserControl
             applied += edits.Length;
         }
 
-        var msg = $"Renamed '{current}' to '{newName}' ({applied} edit{(applied == 1 ? "" : "s")})";
+        return (applied, otherFiles);
+    }
+
+    /// <summary>Lets the user pick one of the offered actions by title; null cancels. Replaceable so tests need no dialog.</summary>
+    public Func<IReadOnlyList<string>, Task<int?>>? PickAction { get; set; }
+
+    /// <summary>Ctrl+.: offers the server's code actions for the selection (or caret) and applies the chosen one.</summary>
+    public async Task ShowCodeActionsAsync()
+    {
+        if (_session is null) return;
+        var editor = this.FindControl<TextEditor>("Editor")!;
+        var area = editor.TextArea;
+        var start = editor.Document.GetLocation(editor.SelectionStart);
+        var end = editor.Document.GetLocation(editor.SelectionStart + editor.SelectionLength);
+        var range = new LspRange(new LspPosition(start.Line - 1, start.Column - 1), new LspPosition(end.Line - 1, end.Column - 1));
+        var actions = await _session.RequestCodeActionsAsync(range).ConfigureAwait(true);
+        if (actions.Length == 0)
+        {
+            RenameCompleted?.Invoke(this, "No code actions available here");
+            return;
+        }
+
+        var titles = actions.Select(a => a.Title).ToList();
+        var pick = PickAction ?? (async t => await ActionPickerDialog.ShowAsync(TopLevel.GetTopLevel(this) as Window, t).ConfigureAwait(true));
+        if (await pick(titles).ConfigureAwait(true) is not { } index || index < 0 || index >= actions.Length) return;
+
+        var chosen = actions[index];
+        var (applied, otherFiles) = ApplyWorkspaceEdit(editor, chosen.Edit!);
+        var msg = $"{chosen.Title} ({applied} edit{(applied == 1 ? "" : "s")})";
         if (otherFiles > 0) msg += $"; {otherFiles} other file{(otherFiles == 1 ? "" : "s")} not changed";
         RenameCompleted?.Invoke(this, msg);
+        area.Focus();
     }
 
     private static string WordAt(string text, int offset)

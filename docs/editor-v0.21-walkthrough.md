@@ -33,6 +33,12 @@ In an XQuery or XSLT text view, F2 asks for a new name for the variable, functio
 caret and applies the server's edits to the buffer as one undoable change. Edits the server returns for
 other files are not written; the status bar says how many were skipped.
 
+### Code actions (Ctrl+.)
+
+Ctrl+. lists the server's code actions for the selection or caret and applies the one you pick. The
+server offers them for XSLT only: extract template (with a selection) and inline variable (caret on a
+local variable). Edits for other files are skipped and reported, as with rename.
+
 ### LSP client fixes
 
 The client had never worked against this server. Fixed:

@@ -118,6 +118,11 @@ public sealed class LspClient : IAsyncDisposable
                 new LspPosition(line, character),
                 newName));
 
+    /// <summary>Requests the code actions available for a range.</summary>
+    public Task<LspCodeAction[]?> RequestCodeActionsAsync(string uri, LspRange range) =>
+        _rpc.InvokeWithParameterObjectAsync<LspCodeAction[]?>("textDocument/codeAction",
+            new LspCodeActionParams(new LspTextDocumentIdentifier(uri), range, new LspCodeActionContext([])));
+
     /// <inheritdoc/>
     public ValueTask DisposeAsync()
     {

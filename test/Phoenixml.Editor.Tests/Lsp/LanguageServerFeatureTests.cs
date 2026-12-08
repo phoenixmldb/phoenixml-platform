@@ -88,4 +88,24 @@ public class LanguageServerFeatureTests
         var result = LspTextEditApplier.Apply(Src, edit.Changes.Values.Single());
         Assert.Equal(Src.Replace("local:inc", "local:bump", StringComparison.Ordinal), result);
     }
+
+    [Fact]
+    public async Task XsltCodeActionsOfferInlineVariableThroughTheRealServer()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xsl");
+        const string Xsl = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">\n<xsl:template match=\"/\"><xsl:variable name=\"v\" select=\"1\"/><xsl:value-of select=\"$v\"/></xsl:template>\n</xsl:stylesheet>";
+        await File.WriteAllTextAsync(path, Xsl, ct).ConfigureAwait(true);
+        var doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);
+        using var process = new LspServerProcess(exe!);
+        await using var session = LspSession.FromProcess(doc, process);
+        await session.StartAsync().ConfigureAwait(true);
+        var at = new LspPosition(1, 40);
+        var actions = await session.RequestCodeActionsAsync(new LspRange(at, at)).WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(true);
+        var inline = Assert.Single(actions, a => a.Kind == "refactor.inline");
+        var result = LspTextEditApplier.Apply(Xsl, inline.Edit!.Changes!.Values.Single());
+        Assert.DoesNotContain("$v", result, StringComparison.Ordinal);
+    }
 }
