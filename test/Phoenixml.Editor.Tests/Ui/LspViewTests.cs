@@ -122,6 +122,8 @@ public class LspViewTests
 
         await view.StartDebuggingAsync(exe!, input).WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
         await paused.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        var margin = editor.TextArea.LeftMargins.OfType<BreakpointMargin>().Single();
+        Assert.Equal(5, margin.PausedLine);
         await view.ContinueDebuggingAsync().WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
         var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
         Assert.Contains("<line>a</line>", result.Output, StringComparison.Ordinal);
@@ -176,6 +178,33 @@ public class LspViewTests
 
         var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(true);
         Assert.Equal("234", result.Output);
+    }
+
+    [AvaloniaFact]
+    public async Task BreakpointsRenderAndSurviveSwitchingDocuments()
+    {
+        var firstPath = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xq");
+        var secondPath = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xsl");
+        var ct = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(firstPath, "1\n2", ct).ConfigureAwait(true);
+        await File.WriteAllTextAsync(secondPath, "<a/>", ct).ConfigureAwait(true);
+        var first = await TextDocument.LoadAsync(firstPath, ct).ConfigureAwait(true);
+        var second = await TextDocument.LoadAsync(secondPath, ct).ConfigureAwait(true);
+        var view = new TextEditorView();
+        var window = new Window { Content = view };
+        window.Show();
+
+        view.Bind(first);
+        var editor = view.FindControl<TextEditor>("Editor")!;
+        Assert.Single(editor.TextArea.LeftMargins.OfType<BreakpointMargin>());
+        editor.CaretOffset = editor.Document.GetOffset(2, 1);
+        await view.ToggleBreakpointAsync().ConfigureAwait(true);
+        Assert.Contains(2, view.BreakpointLines);
+
+        view.Bind(second);
+        Assert.Empty(view.BreakpointLines);
+        view.Bind(first);
+        Assert.Contains(2, view.BreakpointLines);
     }
 
     [AvaloniaFact]

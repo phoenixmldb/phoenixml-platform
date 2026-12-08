@@ -239,4 +239,30 @@ public sealed class EditorSettingsStoreTests : IDisposable
         Assert.Equal("/schemas/a.xsd", store2.Settings.PerDocumentSchema["/docs/a.xml"]);
         Assert.Equal("/schemas/b.xsd", store2.Settings.PerDocumentSchema["/docs/b.xml"]);
     }
+
+    [Fact]
+    public async Task RoundTripPreservesPerDocumentBreakpoints()
+    {
+        var path = TempPath("breakpoint-roundtrip");
+        var store1 = new EditorSettingsStore(path);
+        var document = Path.Combine(_tempDir, "query.xq");
+        store1.SetPerDocumentBreakpoints(document, [4, 2, 4, 0]);
+        await store1.SaveAsync().ConfigureAwait(true);
+
+        var store2 = new EditorSettingsStore(path);
+        await store2.LoadAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        Assert.Equal([2, 4], store2.Settings.PerDocumentBreakpoints[document]);
+    }
+
+    [Fact]
+    public void SettingBreakpointsToEmptyRemovesTheDocumentEntry()
+    {
+        var store = new EditorSettingsStore(TempPath("breakpoint-remove"));
+        var document = Path.Combine(_tempDir, "query.xq");
+        store.SetPerDocumentBreakpoints(document, [2]);
+        store.SetPerDocumentBreakpoints(document, []);
+
+        Assert.Empty(store.Settings.PerDocumentBreakpoints);
+    }
 }

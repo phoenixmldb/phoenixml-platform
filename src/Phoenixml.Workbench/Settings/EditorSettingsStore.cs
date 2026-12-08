@@ -99,6 +99,7 @@ public sealed class EditorSettingsStore
         {
             RecentFiles = _settings.RecentFiles,
             PerDocumentSchema = _settings.PerDocumentSchema,
+            PerDocumentBreakpoints = _settings.PerDocumentBreakpoints,
             ExplorerWidth = width,
             ColorizeNodes = _settings.ColorizeNodes,
             TreeFontSize = _settings.TreeFontSize,
@@ -138,6 +139,7 @@ public sealed class EditorSettingsStore
         {
             RecentFiles = _settings.RecentFiles,
             PerDocumentSchema = fresh,
+            PerDocumentBreakpoints = _settings.PerDocumentBreakpoints,
             ExplorerWidth = _settings.ExplorerWidth,
             ColorizeNodes = _settings.ColorizeNodes,
             TreeFontSize = _settings.TreeFontSize,
@@ -162,9 +164,41 @@ public sealed class EditorSettingsStore
         {
             RecentFiles = _settings.RecentFiles,
             PerDocumentSchema = _settings.PerDocumentSchema,
+            PerDocumentBreakpoints = _settings.PerDocumentBreakpoints,
             ExplorerWidth = _settings.ExplorerWidth,
             ColorizeNodes = colorizeNodes,
             TreeFontSize = size,
+        };
+        Changed?.Invoke();
+        _ = SaveAsync();
+    }
+
+    /// <summary>Persists the one-based breakpoint lines for one absolute source path.</summary>
+    public void SetPerDocumentBreakpoints(string documentPath, IReadOnlyCollection<int> lines)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(documentPath);
+        ArgumentNullException.ThrowIfNull(lines);
+        if (!Path.IsPathFullyQualified(documentPath)) return;
+        var normalized = lines.Where(line => line > 0).Distinct().Order().ToArray();
+        var current = _settings.PerDocumentBreakpoints;
+        if (current.TryGetValue(documentPath, out var existing)
+            && existing.Order().SequenceEqual(normalized))
+            return;
+
+        var fresh = current.ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value,
+            StringComparer.Ordinal);
+        if (normalized.Length == 0) fresh.Remove(documentPath);
+        else fresh[documentPath] = [.. normalized];
+        _settings = new EditorSettings
+        {
+            RecentFiles = _settings.RecentFiles,
+            PerDocumentSchema = _settings.PerDocumentSchema,
+            PerDocumentBreakpoints = fresh,
+            ExplorerWidth = _settings.ExplorerWidth,
+            ColorizeNodes = _settings.ColorizeNodes,
+            TreeFontSize = _settings.TreeFontSize,
         };
         Changed?.Invoke();
         _ = SaveAsync();

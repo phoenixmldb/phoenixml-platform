@@ -172,6 +172,10 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         // Start loading persisted settings in the background. The Recent Files menu
         // subscribes to Settings.Changed and will rebuild once the load completes.
         Settings.Changed += ApplyAppearance;
+        Settings.Changed += _textEditor.LoadPersistedBreakpoints;
+        _textEditor.LoadBreakpoints = path =>
+            Settings.Settings.PerDocumentBreakpoints.TryGetValue(path, out var lines) ? lines : null;
+        _textEditor.SaveBreakpoints = Settings.SetPerDocumentBreakpoints;
         _ = Settings.LoadAsync(CancellationToken.None);
 
         _validation = new EditorValidationService(new SchemaResolver(Settings, _schemaCache));
