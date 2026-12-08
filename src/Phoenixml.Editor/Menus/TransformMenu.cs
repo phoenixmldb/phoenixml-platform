@@ -53,10 +53,19 @@ internal static class TransformMenu
         };
         preview.Click += (_, _) => PreviewInBrowser(window);
 
+        var debug = new MenuItem { Header = "_Debug XSLT..." };
+        debug.Click += async (_, _) => await window.StartDebuggingAsync();
+        var breakpoint = new MenuItem { Header = "Toggle _Breakpoint (F9)" };
+        breakpoint.Click += async (_, _) => await window.ToggleBreakpointAsync();
+        var debugContinue = new MenuItem { Header = "_Continue Debugging (F5)" };
+        debugContinue.Click += async (_, _) => await window.ContinueDebuggingAsync();
+        var debugStop = new MenuItem { Header = "S_top Debugging (Shift+F5)" };
+        debugStop.Click += async (_, _) => await window.StopDebuggingAsync();
+
         return new MenuItem
         {
             Header = "_Transform",
-            ItemsSource = new object[] { run, again, new Separator(), preview },
+            ItemsSource = new object[] { run, again, new Separator(), debug, breakpoint, debugContinue, debugStop, new Separator(), preview },
         };
     }
 

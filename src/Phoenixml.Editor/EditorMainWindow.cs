@@ -117,6 +117,38 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             await Phoenixml.Editor.Menus.OptionsDialog.ShowAsync(owner, Settings);
     }
 
+    /// <summary>Prompts for input XML and starts debugging the active XSLT document.</summary>
+    internal async Task StartDebuggingAsync()
+    {
+        if (_state.ActiveDocument is not Phoenixml.Platform.Editor.Text.TextDocument { Kind: DocumentKind.Xslt })
+        {
+            NotifyAction("Debug: open an XSLT document first");
+            return;
+        }
+
+        var input = await FileDialog.OpenFileAsync(
+            "Choose the XML input for debugging",
+            [new Phoenixml.Workbench.IO.FileFilter("XML files", ["*.xml", "*.xsd", "*.xhtml"]), new Phoenixml.Workbench.IO.FileFilter("All files", ["*.*"])],
+            CancellationToken.None);
+        if (input is null) return;
+        var server = _lspRegistry.PathFor(DocumentKind.Xslt);
+        if (server is null || !File.Exists(server))
+        {
+            NotifyAction($"Debug server not found ({server ?? "unsupported"})");
+            return;
+        }
+        await _textEditor.StartDebuggingAsync(server, input);
+    }
+
+    /// <summary>Continues the active debug session.</summary>
+    internal Task ContinueDebuggingAsync() => _textEditor.ContinueDebuggingAsync();
+
+    /// <summary>Stops the active debug session.</summary>
+    internal Task StopDebuggingAsync() => _textEditor.StopDebuggingAsync();
+
+    /// <summary>Toggles a breakpoint at the text-editor caret.</summary>
+    internal Task ToggleBreakpointAsync() => _textEditor.ToggleBreakpointAsync();
+
     private void ApplyAppearance()
     {
         void Apply()
@@ -176,6 +208,23 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         _referencesView.ReferenceActivated += (_, loc) =>
             _textEditor.MoveCaretTo(loc.Range.Start.Line, loc.Range.Start.Character);
         _textEditor.RenameCompleted += (_, msg) => NotifyAction(msg);
+        _textEditor.DebugLaunchRequested += async (_, _) => await StartDebuggingAsync();
+        _textEditor.DebugCompleted += (_, result) =>
+        {
+            if (result.Error is not null)
+            {
+                _state.OpenDocument(Phoenixml.Platform.Editor.Text.TextDocument.CreateUnsaved(
+                    "debug-errors.txt", DocumentKind.Unknown, result.Error));
+                NotifyAction("Debug failed — details opened in a new tab");
+                return;
+            }
+
+            var output = result.Output ?? string.Empty;
+            var kind = output.TrimStart().StartsWith('<') ? DocumentKind.Xml : DocumentKind.Unknown;
+            _state.OpenDocument(Phoenixml.Platform.Editor.Text.TextDocument.CreateUnsaved(
+                "debug-result" + (kind == DocumentKind.Xml ? ".xml" : ".txt"), kind, output));
+            NotifyAction("Debug transform completed");
+        };
         _textEditor.ReferencesRequested += (_, refs) =>
         {
             _referencesView.SetReferences(refs);

@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using AvaloniaEdit;
 using Phoenixml.Workbench.Lsp;
+using Phoenixml.Workbench.Debugging;
 using Lsp = Phoenixml.Workbench.Lsp;
 using Phoenixml.Editor.Views.SyntaxHighlighting;
 using Phoenixml.Platform.Abstractions.Documents;
@@ -27,7 +28,13 @@ public sealed partial class TextEditorView : UserControl
     private LspSession? _session;
     private bool _suppress;
     private CancellationTokenSource? _hoverCts;
+    private XsltDebugAdapter? _debugAdapter;
+    private long _debugGeneration;
     private readonly HighlightingRegistry _highlighting = new();
+    private readonly DebugLineColorizer _debugLines = new();
+    private readonly Dictionary<string, HashSet<int>> _breakpoints = new(StringComparer.Ordinal);
+    private string _breakpointKey = string.Empty;
+    private bool _debugging;
 
     /// <summary>Initializes a new <see cref="TextEditorView"/>.</summary>
     public TextEditorView() => InitializeComponent();
@@ -48,6 +55,12 @@ public sealed partial class TextEditorView : UserControl
         ArgumentNullException.ThrowIfNull(document);
         var editor = this.FindControl<TextEditor>("Editor")!;
 
+        if (_debugAdapter is not null) _ = _debugAdapter.DisposeAsync().AsTask();
+        _debugAdapter = null;
+        _debugging = false;
+        Interlocked.Increment(ref _debugGeneration);
+        _debugLines.SetPausedLine(0);
+
         if (_document is not null)
         {
             _document.Changed -= OnDocumentChanged;
@@ -56,6 +69,8 @@ public sealed partial class TextEditorView : UserControl
 
         _document = document;
         _session = session;
+        _breakpointKey = session?.DocumentUri ?? document.Source?.AbsoluteUri ?? document.Id.ToString();
+        _debugLines.SetBreakpoints(CurrentBreakpoints);
         _suppress = true;
         try { editor.Document.Text = document.Text; }
         finally { _suppress = false; }
@@ -67,6 +82,9 @@ public sealed partial class TextEditorView : UserControl
             editor.TextArea.TextView.LineTransformers.Add(_semanticColors);
             _ = RefreshSemanticTokensAsync();
         }
+        editor.TextArea.TextView.LineTransformers.Remove(_debugLines);
+        if (document.Kind == DocumentKind.Xslt)
+            editor.TextArea.TextView.LineTransformers.Add(_debugLines);
 
         editor.Document.TextChanged += OnEditorTextChanged;
         document.Changed += OnDocumentChanged;
@@ -229,6 +247,28 @@ public sealed partial class TextEditorView : UserControl
             return;
         }
 
+        if (e.Key == Key.F9 && e.KeyModifiers == KeyModifiers.None && _document?.Kind == DocumentKind.Xslt)
+        {
+            e.Handled = true;
+            await ToggleBreakpointAsync();
+            return;
+        }
+
+        if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None && _document?.Kind == DocumentKind.Xslt)
+        {
+            e.Handled = true;
+            if (_debugging) await ContinueDebuggingAsync();
+            else DebugLaunchRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.Shift && _debugging)
+        {
+            e.Handled = true;
+            await StopDebuggingAsync();
+            return;
+        }
+
         if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
@@ -242,7 +282,112 @@ public sealed partial class TextEditorView : UserControl
 #pragma warning disable CA1003
     /// <summary>Raised after a rename or code action with a one-line summary for the status bar.</summary>
     public event EventHandler<string>? RenameCompleted;
+
+    /// <summary>Raised when the user presses F5 on an XSLT document and no debug session is active.</summary>
+    public event EventHandler? DebugLaunchRequested;
+
+    /// <summary>Raised when the running transform produces output or an error.</summary>
+    public event EventHandler<XsltDebugResult>? DebugCompleted;
 #pragma warning restore CA1003
+
+    /// <summary>Breakpoint lines for the currently bound document.</summary>
+    public IReadOnlyCollection<int> BreakpointLines => CurrentBreakpoints;
+
+    private HashSet<int> CurrentBreakpoints
+    {
+        get
+        {
+            if (!_breakpoints.TryGetValue(_breakpointKey, out var lines))
+                _breakpoints[_breakpointKey] = lines = [];
+            return lines;
+        }
+    }
+
+    /// <summary>Adds or removes a breakpoint at the caret line.</summary>
+    public async Task ToggleBreakpointAsync()
+    {
+        if (_document?.Kind != DocumentKind.Xslt) return;
+        var line = this.FindControl<TextEditor>("Editor")!.TextArea.Caret.Line;
+        var lines = CurrentBreakpoints;
+        if (!lines.Add(line)) lines.Remove(line);
+        _debugLines.SetBreakpoints(lines);
+        this.FindControl<TextEditor>("Editor")!.TextArea.TextView.Redraw();
+        if (_debugAdapter is not null)
+            await _debugAdapter.SetBreakpointsAsync(lines).ConfigureAwait(true);
+        RenameCompleted?.Invoke(this, lines.Contains(line)
+            ? $"Breakpoint added on line {line}"
+            : $"Breakpoint removed from line {line}");
+    }
+
+    /// <summary>Launches the bound stylesheet with an input XML file and polls until completion.</summary>
+    public async Task StartDebuggingAsync(string serverPath, string inputPath)
+    {
+        if (_document?.Kind != DocumentKind.Xslt) return;
+        var stylesheet = _document.Source?.IsFile == true ? _document.Source.LocalPath : string.Empty;
+        if (string.IsNullOrWhiteSpace(stylesheet))
+        {
+            RenameCompleted?.Invoke(this, "Debug: save the stylesheet before starting");
+            return;
+        }
+
+        await StopDebuggingAsync(notify: false).ConfigureAwait(true);
+        var generation = Interlocked.Increment(ref _debugGeneration);
+        try
+        {
+            _debugAdapter = await XsltDebugAdapter.StartAsync(
+                serverPath, stylesheet, _document.Text, inputPath, CurrentBreakpoints,
+                frame => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (generation != Interlocked.Read(ref _debugGeneration)) return;
+                    SetPausedLine(frame.Line);
+                    if (frame.Line > 0) MoveCaretTo(frame.Line - 1, 0);
+                    RenameCompleted?.Invoke(this, $"Paused at line {frame.Line}: {frame.Name}");
+                }),
+                result => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (generation != Interlocked.Read(ref _debugGeneration)) return;
+                    _debugging = false;
+                    SetPausedLine(0);
+                    var adapter = _debugAdapter;
+                    _debugAdapter = null;
+                    if (adapter is not null) _ = adapter.DisposeAsync().AsTask();
+                    DebugCompleted?.Invoke(this, result);
+                })).ConfigureAwait(true);
+            _debugging = true;
+            RenameCompleted?.Invoke(this, "Debugging started — F5 continues, Shift+F5 stops");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
+        {
+            RenameCompleted?.Invoke(this, $"Debug failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>Continues a paused transform.</summary>
+    public async Task ContinueDebuggingAsync()
+    {
+        if (_debugAdapter is null || !_debugging) return;
+        await _debugAdapter.ContinueAsync().ConfigureAwait(true);
+        SetPausedLine(0);
+        RenameCompleted?.Invoke(this, "Debugging continued");
+    }
+
+    /// <summary>Stops the transform and clears its paused line.</summary>
+    public async Task StopDebuggingAsync(bool notify = true)
+    {
+        Interlocked.Increment(ref _debugGeneration);
+        if (_debugAdapter is not null)
+            await _debugAdapter.DisposeAsync().ConfigureAwait(true);
+        _debugAdapter = null;
+        _debugging = false;
+        SetPausedLine(0);
+        if (notify) RenameCompleted?.Invoke(this, "Debugging stopped");
+    }
+
+    private void SetPausedLine(int line)
+    {
+        _debugLines.SetPausedLine(line);
+        this.FindControl<TextEditor>("Editor")?.TextArea.TextView.Redraw();
+    }
 
     /// <summary>F2: renames the symbol at the caret through the language server.</summary>
     public async Task RenameSymbolAsync()
