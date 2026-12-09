@@ -215,7 +215,8 @@ public class LanguageServerFeatureTests
         var frame = await paused.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
         Assert.Equal(2, frame.Line);
         Assert.Contains(frame.Variables!, variable =>
-            variable.Name == "$x" && variable.Value == "1");
+            variable.Name == "$x" && variable.Value == "1" && variable.Editable);
+        Assert.Equal("7", await adapter.SetVariableAsync("$x", "7").ConfigureAwait(true));
 
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (!completed.Task.IsCompleted && DateTime.UtcNow < deadline)
@@ -225,7 +226,7 @@ public class LanguageServerFeatureTests
         }
 
         var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(true);
-        Assert.Equal("234", result.Output);
+        Assert.Equal("834", result.Output);
         Assert.Null(result.Error);
     }
 

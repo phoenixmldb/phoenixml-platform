@@ -32,9 +32,12 @@
                             <Grid ColumnDefinitions="140,*">
                                 <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#9CDCFE"
                                            FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12" />
-                                <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="#CE9178"
-                                           FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12"
-                                           TextTrimming="CharacterEllipsis" />
+                                <TextBox Grid.Column="1" Text="{Binding Value}" Foreground="#CE9178"
+                                         IsReadOnly="{Binding !Editable}"
+                                         FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12"
+                                         BorderThickness="0" Background="Transparent"
+                                         KeyDown="OnVariableKeyDown"
+                                         LostFocus="OnVariableLostFocus" />
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

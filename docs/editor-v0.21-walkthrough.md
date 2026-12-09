@@ -69,11 +69,14 @@ XQuery supports semantic stepping: **F10** steps over a call, **F11** steps into
 **Shift+F11** steps out to the caller.
 At an XQuery pause, the panel lists in-scope variables plus the context item, position and size.
 Values are snapshot strings bounded to 240 characters so large values cannot flood the UI.
+Primitive scalar variables can be edited in place; press Enter or leave the field to apply.
+Invalid values are rejected without changing the running query. Nodes, maps, arrays, sequences
+and the context item remain read-only.
 
 XSLT breakpoints resolve at `xsl:template match="..."` entries. XQuery breakpoints resolve at
 physical-operator source locations such as function calls and FLWOR expressions; one physical
-operator stops once per run. There is no step-over/into/out, expression evaluation, or real
-variable inspection yet.
+operator stops once per run. XSLT still lacks source stepping, and neither language supports
+expression evaluation yet.
 
 ### LSP client fixes
 
@@ -124,9 +127,8 @@ The LSP tests skip when the server isn't published into
   caret to the returned line and column. Rename now confirms and applies
   cross-file edits: open documents remain dirty for normal undo/save, while
   unopened files are updated atomically on disk.
-- Debugging has no editable variables. XSLT
-  breakpoints are template-level. **F10** advances XQuery to the next distinct
-  source-located physical operator; XQuery still has no semantic step-over/step-into.
+- XSLT breakpoints remain template-level and have continue but not source stepping.
 - Compare view cannot infer identity for modified subtrees that move: the subtree must still be
   structurally identical to be paired across parents or same-name positions.
-- The unified server reports no `.xq` symbols while the file has a parse error.
+- The tolerant XQuery outline is lexical during parse errors; it may omit declarations whose
+  starts are themselves incomplete.

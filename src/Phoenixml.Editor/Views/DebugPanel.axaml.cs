@@ -1,5 +1,7 @@
 using System;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Avalonia.Markup.Xaml;
 using Phoenixml.Workbench.Debugging;
 
@@ -27,6 +29,8 @@ public sealed partial class DebugPanel : UserControl
     public event Func<Task>? StepInRequested;
     public event Func<Task>? StepOutRequested;
     public event Func<Task>? StopRequested;
+    /// <summary>Raised when the user applies an edited scalar.</summary>
+    public event Func<string, string, Task<bool>>? VariableEditRequested;
 #pragma warning restore CA1003
 
     /// <summary>Updates controls for the current debugger state.</summary>
@@ -65,6 +69,42 @@ public sealed partial class DebugPanel : UserControl
 
     private static Task RaiseAsync(Func<Task>? handler) =>
         handler?.Invoke() ?? Task.CompletedTask;
+
+    private async void OnVariableKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: XsltDebugVariable variable } box) return;
+        if (e.Key == Key.Enter && variable.Editable)
+        {
+            e.Handled = true;
+            await ApplyVariableAsync(variable, box.Text ?? string.Empty).ConfigureAwait(true);
+        }
+        else if (e.Key == Key.Escape)
+        {
+            box.Text = variable.Value;
+            e.Handled = true;
+        }
+    }
+
+    private async void OnVariableLostFocus(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is TextBox { DataContext: XsltDebugVariable variable } box
+            && variable.Editable
+            && !string.Equals(box.Text, variable.Value, StringComparison.Ordinal))
+            await ApplyVariableAsync(variable, box.Text ?? string.Empty).ConfigureAwait(true);
+    }
+
+    private async Task ApplyVariableAsync(XsltDebugVariable variable, string value)
+    {
+        if (VariableEditRequested is null) return;
+        if (!await VariableEditRequested.Invoke(variable.Name, value).ConfigureAwait(true))
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var box = this.FindControl<ItemsControl>("Variables")?
+                    .GetVisualDescendants().OfType<TextBox>()
+                    .FirstOrDefault(candidate => ReferenceEquals(candidate.DataContext, variable));
+                if (box is not null) box.Text = variable.Value;
+            });
+    }
 }
 
 /// <summary>Visual debugger lifecycle states.</summary>

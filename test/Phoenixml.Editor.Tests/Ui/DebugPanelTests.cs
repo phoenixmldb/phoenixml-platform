@@ -31,7 +31,7 @@ public class DebugPanelTests
         Assert.True(stop.IsEnabled);
 
         panel.SetState(DebugPanelState.Paused, "Line 7: FlworOperator");
-        panel.SetVariables([new XsltDebugVariable("$x", "42")]);
+        panel.SetVariables([new XsltDebugVariable("$x", "42", Editable: true)]);
         Assert.True(cont.IsEnabled);
         Assert.True(next.IsEnabled);
         Assert.True(stepIn.IsEnabled);
