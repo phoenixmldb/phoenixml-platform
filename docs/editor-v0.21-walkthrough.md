@@ -118,7 +118,8 @@ The LSP tests skip when the server isn't published into
 
 ## Known gaps
 
-- Cross-file definition is not implemented. Rename now confirms and applies
+- Cross-file definition now opens or switches to the target file and moves the
+  caret to the returned line and column. Rename now confirms and applies
   cross-file edits: open documents remain dirty for normal undo/save, while
   unopened files are updated atomically on disk.
 - Debugging has no step-over/step-into/step-out or editable variables. XSLT

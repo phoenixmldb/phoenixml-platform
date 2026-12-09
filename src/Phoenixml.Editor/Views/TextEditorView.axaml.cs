@@ -624,6 +624,9 @@ public sealed partial class TextEditorView : UserControl
 #pragma warning disable CA1003
     /// <summary>Raised when the user invokes Find References (Shift+F12).</summary>
     public event EventHandler<Lsp.LspLocation[]>? ReferencesRequested;
+
+    /// <summary>Raised when definition requests a host-level file/tab navigation.</summary>
+    public event EventHandler<Lsp.LspLocation>? DefinitionRequested;
 #pragma warning restore CA1003
 
     private async Task ShowSignatureHelpAsync()
@@ -651,7 +654,10 @@ public sealed partial class TextEditorView : UserControl
         var caret = editor.TextArea.Caret;
         var loc = await _session.RequestDefinitionAsync(caret.Line - 1, caret.Column - 1);
         if (loc is null) return;
-        MoveCaretTo(loc.Range.Start.Line, loc.Range.Start.Character);
+        if (DefinitionRequested is not null)
+            DefinitionRequested.Invoke(this, loc);
+        else
+            MoveCaretTo(loc.Range.Start.Line, loc.Range.Start.Character);
     }
 
     private async Task ShowCompletionAsync()
