@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Phoenixml.Editor.Views.DebugPanel">
+    <Border Background="#1E1E1E" BorderBrush="#4A4A4F" BorderThickness="0,1,0,0">
+        <DockPanel LastChildFill="True">
+            <Border DockPanel.Dock="Top" Background="#252526" Padding="6,4">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4">
+                        <TextBlock VerticalAlignment="Center" Foreground="#D4D4D4" FontWeight="Bold"
+                                   Text="Debug" Margin="0,0,8,0" />
+                        <Button Name="StartButton" Content="Start" />
+                        <Button Name="ContinueButton" Content="Continue" />
+                        <Button Name="NextButton" Content="Next" />
+                        <Button Name="StopButton" Content="Stop" />
+                    </StackPanel>
+                    <TextBlock Name="StateText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Foreground="#9D9D9D" Text="Ready" />
+                </DockPanel>
+            </Border>
+            <Border DockPanel.Dock="Top" Padding="6,3" Background="#202020">
+                <TextBlock Name="FrameText" Foreground="#D4D4D4"
+                           FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12"
+                           Text="No active debug frame" />
+            </Border>
+            <ScrollViewer Name="OutputScroll">
+                <TextBox Name="OutputText"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         Foreground="#D4D4D4"
+                         FontFamily="Cascadia Mono, Consolas, monospace"
+                         FontSize="12"
+                         TextWrapping="Wrap" />
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

@@ -61,6 +61,9 @@ query output (or error) opens in a new tab. The debugger runs `phoenixml-lsp --d
 separate process so a failed or blocked execution cannot take down the editor's language server.
 The left gutter shows red breakpoint dots and a yellow marker for the current stop; clicking the
 gutter toggles the corresponding line. Breakpoints are saved per absolute source path.
+Starting a debug run opens a docked Debug panel with state-aware Start, Continue, Next and Stop
+buttons, the current frame, and terminal output. The completed result still opens in a document
+tab so it can be saved and inspected independently.
 
 XSLT breakpoints resolve at `xsl:template match="..."` entries. XQuery breakpoints resolve at
 physical-operator source locations such as function calls and FLWOR expressions; one physical
