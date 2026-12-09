@@ -484,6 +484,23 @@ public sealed partial class TextEditorView : UserControl
         RenameCompleted?.Invoke(this, "Stepping out of call");
     }
 
+    /// <summary>Changes a paused scalar variable and refreshes the displayed snapshot.</summary>
+    public async Task<bool> SetDebugVariableAsync(string name, string value)
+    {
+        if (_debugAdapter is null || !_debugging) return false;
+        try
+        {
+            var actual = await _debugAdapter.SetVariableAsync(name, value).ConfigureAwait(true);
+            RenameCompleted?.Invoke(this, $"Set {name} = {actual}");
+            return true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            RenameCompleted?.Invoke(this, $"Cannot set {name}: {ex.Message}");
+            return false;
+        }
+    }
+
     /// <summary>Stops the transform and clears its paused line.</summary>
     public async Task StopDebuggingAsync(bool notify = true)
     {

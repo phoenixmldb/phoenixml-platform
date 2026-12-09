@@ -19,7 +19,7 @@ public sealed record XsltDebugFrame(
     IReadOnlyList<XsltDebugVariable>? Variables = null);
 
 /// <summary>One variable or focus value at a paused debugger frame.</summary>
-public sealed record XsltDebugVariable(string Name, string Value);
+public sealed record XsltDebugVariable(string Name, string Value, bool Editable = false);
 
 /// <summary>The result of an XML query or transform debug run.</summary>
 public sealed record XsltDebugResult(string? Output, string? Error);
@@ -172,9 +172,11 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
                     if (item is JsonObject variable)
                         values.Add(new XsltDebugVariable(
                             variable["name"]?.GetValue<string>() ?? string.Empty,
-                            variable["value"]?.GetValue<string>() ?? string.Empty));
+                            variable["value"]?.GetValue<string>() ?? string.Empty,
+                            variable["evaluateName"] is not null));
                 }
             }
+
             Paused?.Invoke(this, new XsltDebugFrame(
                 frame["line"]?.GetValue<int>() ?? 0,
                 frame["name"]?.GetValue<string>() ?? "XSLT",
@@ -182,6 +184,20 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
                 values));
         }
         catch (InvalidOperationException) { }
+    }
+
+    /// <summary>Changes a paused scalar variable and returns its rendered replacement.</summary>
+    public async Task<string> SetVariableAsync(string name, string value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(value);
+        var body = await _client.RequestAsync("setVariable", new JsonObject
+        {
+            ["variablesReference"] = 1,
+            ["name"] = name,
+            ["value"] = value,
+        }).ConfigureAwait(false);
+        return body["value"]?.GetValue<string>() ?? value;
     }
 
     private static Process StartProcess(string executable)
