@@ -388,7 +388,8 @@ public sealed partial class TextEditorView : UserControl
                     DebugStateChanged?.Invoke(this, new(
                         DebugPanelState.Paused,
                         $"Line {frame.Line}: {frame.Name}",
-                        null));
+                        null,
+                        frame.Variables));
                     RenameCompleted?.Invoke(this, $"Paused at line {frame.Line}: {frame.Name}");
                 }),
                 result => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -402,12 +403,13 @@ public sealed partial class TextEditorView : UserControl
                     DebugStateChanged?.Invoke(this, new(
                         result.Error is null ? DebugPanelState.Completed : DebugPanelState.Failed,
                         result.Error is null ? "Execution completed" : "Execution failed",
-                        result));
+                        result,
+                        null));
                     DebugCompleted?.Invoke(this, result);
                 }), language: document.Kind == DocumentKind.XQuery ? "xquery" : "xslt").ConfigureAwait(true);
             _debugging = true;
             DebugStateChanged?.Invoke(this, new(
-                DebugPanelState.Running, "Running — waiting for output or a breakpoint", null));
+                DebugPanelState.Running, "Running — waiting for output or a breakpoint", null, null));
             RenameCompleted?.Invoke(this, "Debugging started — F5 continues, Shift+F5 stops");
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
@@ -416,7 +418,8 @@ public sealed partial class TextEditorView : UserControl
             DebugStateChanged?.Invoke(this, new(
                 DebugPanelState.Failed,
                 ex.Message,
-                new XsltDebugResult(null, ex.Message)));
+                new XsltDebugResult(null, ex.Message),
+                null));
         }
     }
 
@@ -427,7 +430,7 @@ public sealed partial class TextEditorView : UserControl
         await _debugAdapter.ContinueAsync().ConfigureAwait(true);
         SetPausedLine(0);
         DebugStateChanged?.Invoke(this, new(
-            DebugPanelState.Running, "Running after continue", null));
+            DebugPanelState.Running, "Running after continue", null, null));
         RenameCompleted?.Invoke(this, "Debugging continued");
     }
 
@@ -438,7 +441,7 @@ public sealed partial class TextEditorView : UserControl
         await _debugAdapter.NextAsync().ConfigureAwait(true);
         SetPausedLine(0);
         DebugStateChanged?.Invoke(this, new(
-            DebugPanelState.Running, "Running after next", null));
+            DebugPanelState.Running, "Running after next", null, null));
         RenameCompleted?.Invoke(this, "Stepped to next source location");
     }
 
@@ -453,7 +456,7 @@ public sealed partial class TextEditorView : UserControl
         SetPausedLine(0);
         if (notify) RenameCompleted?.Invoke(this, "Debugging stopped");
         DebugStateChanged?.Invoke(this, new(
-            DebugPanelState.Ready, "Debugging stopped", null));
+            DebugPanelState.Ready, "Debugging stopped", null, null));
     }
 
     private void SetPausedLine(int line)
@@ -726,4 +729,5 @@ public sealed partial class TextEditorView : UserControl
 public sealed record DebugStateChange(
     DebugPanelState State,
     string Frame,
-    XsltDebugResult? Result);
+    XsltDebugResult? Result,
+    IReadOnlyList<XsltDebugVariable>? Variables);

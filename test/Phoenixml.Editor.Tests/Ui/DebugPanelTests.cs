@@ -29,11 +29,16 @@ public class DebugPanelTests
         Assert.True(stop.IsEnabled);
 
         panel.SetState(DebugPanelState.Paused, "Line 7: FlworOperator");
+        panel.SetVariables([new XsltDebugVariable("$x", "42")]);
         Assert.True(cont.IsEnabled);
         Assert.True(next.IsEnabled);
         Assert.True(stop.IsEnabled);
+        var vars = panel.FindControl<ItemsControl>("Variables")!.ItemsSource as IReadOnlyList<XsltDebugVariable>;
+        Assert.Single(vars!);
+        Assert.Equal("$x", vars![0].Name);
 
         panel.SetState(DebugPanelState.Completed, "Execution completed");
+        panel.SetVariables(null);
         panel.SetOutput(new XsltDebugResult("<out/>", null));
         Assert.True(start.IsEnabled);
         Assert.False(stop.IsEnabled);

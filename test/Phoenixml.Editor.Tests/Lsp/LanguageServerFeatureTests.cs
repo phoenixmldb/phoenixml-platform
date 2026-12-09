@@ -196,6 +196,8 @@ public class LanguageServerFeatureTests
         await using var _ = adapter.ConfigureAwait(true);
         var frame = await paused.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
         Assert.Equal(2, frame.Line);
+        Assert.Contains(frame.Variables!, variable =>
+            variable.Name == "$x" && variable.Value == "1");
 
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (!completed.Task.IsCompleted && DateTime.UtcNow < deadline)

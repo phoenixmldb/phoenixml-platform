@@ -226,6 +226,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         {
             _debugPanel.IsVisible = true;
             _debugPanel.SetState(state.State, state.Frame);
+            _debugPanel.SetVariables(state.Variables);
             if (state.State == Views.DebugPanelState.Running
                 && string.Equals(state.Frame, "Running — waiting for output or a breakpoint", StringComparison.Ordinal))
                 _debugPanel.ClearOutput();
