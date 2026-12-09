@@ -116,8 +116,9 @@ The LSP tests skip when the server isn't published into
 
 ## Known gaps
 
-- Cross-file definition is not implemented; references and rename can already find
-  related files, but only the current document's rename edits are applied.
+- Cross-file definition is not implemented. Rename now confirms and applies
+  cross-file edits: open documents remain dirty for normal undo/save, while
+  unopened files are updated atomically on disk.
 - XQuery formatting is not implemented.
 - Debugging has no step-over/step-into/step-out or editable variables. XSLT
   breakpoints are template-level. **F10** advances XQuery to the next distinct

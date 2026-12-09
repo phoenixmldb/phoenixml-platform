@@ -307,6 +307,9 @@ public sealed partial class TextEditorView : UserControl
     /// <summary>Asks the user for a new symbol name; null cancels. Replaceable so tests need no dialog.</summary>
     public Func<string, Task<string?>>? PromptForName { get; set; }
 
+    /// <summary>Optional host-owned workspace-edit applier for cross-file operations.</summary>
+    public Func<LspWorkspaceEdit, Task<RenameApplyResult>>? WorkspaceEditApplier { get; set; }
+
 #pragma warning disable CA1003
     /// <summary>Raised after a rename or code action with a one-line summary for the status bar.</summary>
     public event EventHandler<string>? RenameCompleted;
@@ -487,10 +490,19 @@ public sealed partial class TextEditorView : UserControl
             return;
         }
 
-        var (applied, otherFiles) = ApplyWorkspaceEdit(editor, edit);
-        var msg = $"Renamed '{current}' to '{newName}' ({applied} edit{(applied == 1 ? "" : "s")})";
-        if (otherFiles > 0) msg += $"; {otherFiles} other file{(otherFiles == 1 ? "" : "s")} not changed";
-        RenameCompleted?.Invoke(this, msg);
+        if (WorkspaceEditApplier is not null)
+        {
+            var result = await WorkspaceEditApplier(edit).ConfigureAwait(true);
+            var msg = $"Renamed '{current}' to '{newName}' ({result.Edits} edit{(result.Edits == 1 ? "" : "s")} in {result.Files} file{(result.Files == 1 ? "" : "s")})";
+            if (result.FailedFiles > 0)
+                msg += $"; {result.FailedFiles} file{(result.FailedFiles == 1 ? "" : "s")} failed";
+            RenameCompleted?.Invoke(this, msg);
+            return;
+        }
+
+        var (applied, _) = ApplyWorkspaceEdit(editor, edit);
+        var localMsg = $"Renamed '{current}' to '{newName}' ({applied} edit{(applied == 1 ? "" : "s")})";
+        RenameCompleted?.Invoke(this, localMsg);
     }
 
     /// <summary>Shift+Alt+F: formats the document through the language server as one undoable edit.</summary>
@@ -542,6 +554,21 @@ public sealed partial class TextEditorView : UserControl
         }
 
         return (applied, otherFiles);
+    }
+
+    /// <summary>Applies edits addressed to the currently bound document in one undo group.</summary>
+    internal int ApplyTextEditsToCurrentDocument(IReadOnlyList<LspTextEdit> edits)
+    {
+        var editor = this.FindControl<TextEditor>("Editor")!;
+        var doc = editor.Document;
+        doc.BeginUpdate();
+        try
+        {
+            foreach (var (offset, length, text) in LspTextEditApplier.ToReplacements(doc.Text, edits))
+                doc.Replace(offset, length, text);
+        }
+        finally { doc.EndUpdate(); }
+        return edits.Count;
     }
 
     /// <summary>Lets the user pick one of the offered actions by title; null cancels. Replaceable so tests need no dialog.</summary>
