@@ -64,6 +64,8 @@ gutter toggles the corresponding line. Breakpoints are saved per absolute source
 Starting a debug run opens a docked Debug panel with state-aware Start, Continue, Next and Stop
 buttons, the current frame, and terminal output. The completed result still opens in a document
 tab so it can be saved and inspected independently.
+At an XQuery pause, the panel lists in-scope variables plus the context item, position and size.
+Values are snapshot strings bounded to 240 characters so large values cannot flood the UI.
 
 XSLT breakpoints resolve at `xsl:template match="..."` entries. XQuery breakpoints resolve at
 physical-operator source locations such as function calls and FLWOR expressions; one physical
@@ -117,7 +119,7 @@ The LSP tests skip when the server isn't published into
 - Cross-file definition is not implemented; references and rename can already find
   related files, but only the current document's rename edits are applied.
 - XQuery formatting is not implemented.
-- Debugging has no step-over/step-into/step-out or variable inspection. XSLT
+- Debugging has no step-over/step-into/step-out or editable variables. XSLT
   breakpoints are template-level. **F10** advances XQuery to the next distinct
   source-located physical operator; XQuery still has no semantic step-over/step-into.
 - Compare view does not detect moves of same-name siblings (they show as value changes) or moves between different parents.
