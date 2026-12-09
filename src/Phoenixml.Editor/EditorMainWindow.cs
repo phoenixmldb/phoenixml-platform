@@ -51,6 +51,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     private readonly Views.TextEditorView _textEditor = new();
     private readonly Views.OutlineView _outlineView = new();
     private readonly Views.ReferencesView _referencesView = new();
+    private readonly Views.DebugPanel _debugPanel = new() { IsVisible = false };
     private ContentControl _centralPane = null!;
     private readonly Lsp.LspServerRegistry _lspRegistry = new(AppContext.BaseDirectory);
     private readonly Dictionary<ViewModels.DocumentTab, Lsp.LspSession> _lspSessions = new();
@@ -217,6 +218,19 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             _textEditor.MoveCaretTo(loc.Range.Start.Line, loc.Range.Start.Character);
         _textEditor.RenameCompleted += (_, msg) => NotifyAction(msg);
         _textEditor.DebugLaunchRequested += async (_, _) => await StartDebuggingAsync();
+        _debugPanel.StartRequested += StartDebuggingAsync;
+        _debugPanel.ContinueRequested += ContinueDebuggingAsync;
+        _debugPanel.NextRequested += StepDebuggingAsync;
+        _debugPanel.StopRequested += StopDebuggingAsync;
+        _textEditor.DebugStateChanged += (_, state) =>
+        {
+            _debugPanel.IsVisible = true;
+            _debugPanel.SetState(state.State, state.Frame);
+            if (state.State == Views.DebugPanelState.Running
+                && string.Equals(state.Frame, "Running — waiting for output or a breakpoint", StringComparison.Ordinal))
+                _debugPanel.ClearOutput();
+            if (state.Result is not null) _debugPanel.SetOutput(state.Result);
+        };
         _textEditor.DebugCompleted += (_, result) =>
         {
             if (result.Error is not null)
@@ -626,6 +640,8 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         var problemsContainer = new DockPanel { Height = 120 };
         DockPanel.SetDock(problemsContainer, Dock.Bottom);
         problemsContainer.Children.Add(problems);
+        _debugPanel.Height = 150;
+        DockPanel.SetDock(_debugPanel, Dock.Bottom);
 
         // Wire validation: track the active document and push diagnostics to the view
         // and to the DiagnosticIndex so tree rows can show inline error glyphs.
@@ -684,6 +700,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         _rootPanel.Children.Add(toolbar);
         _rootPanel.Children.Add(addressBar);
         _rootPanel.Children.Add(problemsContainer);
+        _rootPanel.Children.Add(_debugPanel);
         _rootPanel.Children.Add(innerGrid);
 
         _window.SetContent(_rootPanel);

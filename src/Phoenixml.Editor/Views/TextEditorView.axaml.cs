@@ -31,6 +31,11 @@ public sealed partial class TextEditorView : UserControl
     private XsltDebugAdapter? _debugAdapter;
     private long _debugGeneration;
 
+#pragma warning disable CA1003
+    /// <summary>Raised when debugger state or the current frame changes.</summary>
+    public event EventHandler<DebugStateChange>? DebugStateChanged;
+#pragma warning restore CA1003
+
     /// <summary>Loads durable breakpoints for a file path.</summary>
     public Func<string, IReadOnlyCollection<int>?>? LoadBreakpoints { get; set; }
 
@@ -380,6 +385,10 @@ public sealed partial class TextEditorView : UserControl
                     if (generation != Interlocked.Read(ref _debugGeneration)) return;
                     SetPausedLine(frame.Line);
                     if (frame.Line > 0) MoveCaretTo(frame.Line - 1, 0);
+                    DebugStateChanged?.Invoke(this, new(
+                        DebugPanelState.Paused,
+                        $"Line {frame.Line}: {frame.Name}",
+                        null));
                     RenameCompleted?.Invoke(this, $"Paused at line {frame.Line}: {frame.Name}");
                 }),
                 result => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -390,14 +399,24 @@ public sealed partial class TextEditorView : UserControl
                     var adapter = _debugAdapter;
                     _debugAdapter = null;
                     if (adapter is not null) _ = adapter.DisposeAsync().AsTask();
+                    DebugStateChanged?.Invoke(this, new(
+                        result.Error is null ? DebugPanelState.Completed : DebugPanelState.Failed,
+                        result.Error is null ? "Execution completed" : "Execution failed",
+                        result));
                     DebugCompleted?.Invoke(this, result);
                 }), language: document.Kind == DocumentKind.XQuery ? "xquery" : "xslt").ConfigureAwait(true);
             _debugging = true;
+            DebugStateChanged?.Invoke(this, new(
+                DebugPanelState.Running, "Running — waiting for output or a breakpoint", null));
             RenameCompleted?.Invoke(this, "Debugging started — F5 continues, Shift+F5 stops");
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
         {
             RenameCompleted?.Invoke(this, $"Debug failed: {ex.Message}");
+            DebugStateChanged?.Invoke(this, new(
+                DebugPanelState.Failed,
+                ex.Message,
+                new XsltDebugResult(null, ex.Message)));
         }
     }
 
@@ -407,6 +426,8 @@ public sealed partial class TextEditorView : UserControl
         if (_debugAdapter is null || !_debugging) return;
         await _debugAdapter.ContinueAsync().ConfigureAwait(true);
         SetPausedLine(0);
+        DebugStateChanged?.Invoke(this, new(
+            DebugPanelState.Running, "Running after continue", null));
         RenameCompleted?.Invoke(this, "Debugging continued");
     }
 
@@ -416,6 +437,8 @@ public sealed partial class TextEditorView : UserControl
         if (_debugAdapter is null || !_debugging) return;
         await _debugAdapter.NextAsync().ConfigureAwait(true);
         SetPausedLine(0);
+        DebugStateChanged?.Invoke(this, new(
+            DebugPanelState.Running, "Running after next", null));
         RenameCompleted?.Invoke(this, "Stepped to next source location");
     }
 
@@ -429,6 +452,8 @@ public sealed partial class TextEditorView : UserControl
         _debugging = false;
         SetPausedLine(0);
         if (notify) RenameCompleted?.Invoke(this, "Debugging stopped");
+        DebugStateChanged?.Invoke(this, new(
+            DebugPanelState.Ready, "Debugging stopped", null));
     }
 
     private void SetPausedLine(int line)
@@ -696,3 +721,9 @@ public sealed partial class TextEditorView : UserControl
         catch (OperationCanceledException) { }
     }
 }
+
+/// <summary>One debugger state transition and its optional terminal output.</summary>
+public sealed record DebugStateChange(
+    DebugPanelState State,
+    string Frame,
+    XsltDebugResult? Result);
