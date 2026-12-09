@@ -12,7 +12,14 @@ using System.Threading.Tasks;
 namespace Phoenixml.Workbench.Debugging;
 
 /// <summary>A paused source-level debugger frame.</summary>
-public sealed record XsltDebugFrame(int Line, string Name, string SourceFile);
+public sealed record XsltDebugFrame(
+    int Line,
+    string Name,
+    string SourceFile,
+    IReadOnlyList<XsltDebugVariable>? Variables = null);
+
+/// <summary>One variable or focus value at a paused debugger frame.</summary>
+public sealed record XsltDebugVariable(string Name, string Value);
 
 /// <summary>The result of an XML query or transform debug run.</summary>
 public sealed record XsltDebugResult(string? Output, string? Error);
@@ -147,10 +154,24 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
                 "stackTrace", new JsonObject { ["threadId"] = 1 }).ConfigureAwait(false);
             if (body["stackFrames"] is not JsonArray { Count: > 0 } frames
                 || frames[0] is not JsonObject frame) return;
+            var variables = await _client.RequestAsync(
+                "variables", new JsonObject { ["variablesReference"] = 1 }).ConfigureAwait(false);
+            var values = new List<XsltDebugVariable>();
+            if (variables["variables"] is JsonArray items)
+            {
+                foreach (var item in items)
+                {
+                    if (item is JsonObject variable)
+                        values.Add(new XsltDebugVariable(
+                            variable["name"]?.GetValue<string>() ?? string.Empty,
+                            variable["value"]?.GetValue<string>() ?? string.Empty));
+                }
+            }
             Paused?.Invoke(this, new XsltDebugFrame(
                 frame["line"]?.GetValue<int>() ?? 0,
                 frame["name"]?.GetValue<string>() ?? "XSLT",
-                frame["source"]?["path"]?.GetValue<string>() ?? _sourceFile));
+                frame["source"]?["path"]?.GetValue<string>() ?? _sourceFile,
+                values));
         }
         catch (InvalidOperationException) { }
     }

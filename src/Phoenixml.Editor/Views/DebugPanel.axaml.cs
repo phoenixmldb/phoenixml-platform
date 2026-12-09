@@ -46,10 +46,15 @@ public sealed partial class DebugPanel : UserControl
         this.FindControl<ScrollViewer>("OutputScroll")!.ScrollToEnd();
     }
 
+    /// <summary>Shows variables captured at the paused source location.</summary>
+    public void SetVariables(IReadOnlyList<XsltDebugVariable>? variables) =>
+        this.FindControl<ItemsControl>("Variables")!.ItemsSource = variables ?? [];
+
     /// <summary>Clears output for a new run.</summary>
     public void ClearOutput()
     {
         this.FindControl<TextBox>("OutputText")!.Text = string.Empty;
+        SetVariables([]);
     }
 
     private static Task RaiseAsync(Func<Task>? handler) =>
