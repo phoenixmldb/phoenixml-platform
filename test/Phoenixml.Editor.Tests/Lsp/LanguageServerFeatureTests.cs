@@ -146,6 +146,24 @@ public class LanguageServerFeatureTests
     }
 
     [Fact]
+    public async Task XQueryFormattingReindentsThroughTheRealServer()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xq");
+        const string Query = "declare function local:f($x) {\nfor $y in (1, 2)\nreturn {\n$y\n}\n};\nlocal:f(1)";
+        await File.WriteAllTextAsync(path, Query, ct).ConfigureAwait(true);
+        var doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);
+        using var process = new LspServerProcess(exe!);
+        await using var session = LspSession.FromProcess(doc, process);
+        await session.StartAsync().ConfigureAwait(true);
+        var edits = await session.RequestFormattingAsync().WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(true);
+        var result = LspTextEditApplier.Apply(Query, edits);
+        Assert.Equal("declare function local:f($x) {\n  for $y in (1, 2)\n  return {\n    $y\n  }\n};\nlocal:f(1)", result);
+    }
+
+    [Fact]
     public async Task XsltDebugAdapterPausesAndRunsToOutput()
     {
         var exe = ServerPath();

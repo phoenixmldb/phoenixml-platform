@@ -47,10 +47,11 @@ stop typing. They are fixed, not theme-aware.
 
 ### Format document (Shift+Alt+F)
 
-In an XSLT text view, Shift+Alt+F re-indents the document through the language server as one undoable
+In an XSLT or XQuery text view, Shift+Alt+F re-indents the document through the language server as one undoable
 edit. Only whitespace between tags changes: start tags, comments and text content are kept as written,
-and `xsl:text` and `xml:space="preserve"` elements are left alone. XQuery formatting is not implemented.
-Needs the server from phoenixml PR #176.
+and `xsl:text` and `xml:space="preserve"` elements are left alone. XQuery formatting conservatively
+re-indents delimiter nesting while preserving inline spacing, strings, comments, direct XML and line endings.
+Needs the server's XSLT and XQuery formatting handlers.
 
 ### Debug XSLT / XQuery
 
@@ -119,7 +120,6 @@ The LSP tests skip when the server isn't published into
 - Cross-file definition is not implemented. Rename now confirms and applies
   cross-file edits: open documents remain dirty for normal undo/save, while
   unopened files are updated atomically on disk.
-- XQuery formatting is not implemented.
 - Debugging has no step-over/step-into/step-out or editable variables. XSLT
   breakpoints are template-level. **F10** advances XQuery to the next distinct
   source-located physical operator; XQuery still has no semantic step-over/step-into.
