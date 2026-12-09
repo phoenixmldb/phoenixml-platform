@@ -32,7 +32,12 @@ public static class DiffSteps
         {
             var kind = leftIndex.GetKind(id)!.Value;
             NodeId? other = null;
-            if (kind is DiffKind.Changed or DiffKind.Moved && rightByPath.TryGetValue(XPathBuilder.Build(left, id), out var match))
+            var counterpartPath = kind == DiffKind.Moved
+                ? leftIndex.GetCounterpartPath(id)
+                : XPathBuilder.Build(left, id);
+            if (kind is DiffKind.Changed or DiffKind.Moved
+                && counterpartPath is not null
+                && rightByPath.TryGetValue(counterpartPath, out var match))
             {
                 other = match;
                 paired.Add(match);
