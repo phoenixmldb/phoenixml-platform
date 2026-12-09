@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -178,6 +179,53 @@ public class LspViewTests
 
         var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(true);
         Assert.Equal("234", result.Output);
+    }
+
+    [AvaloniaFact]
+    public async Task F10StepsToTheNextXQuerySourceLine()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xq");
+        var input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        const string Query = "for $x in (1)\nreturn $x + 1";
+        await File.WriteAllTextAsync(path, Query, ct).ConfigureAwait(true);
+        await File.WriteAllTextAsync(input, "<root/>", ct).ConfigureAwait(true);
+        var doc = await TextDocument.LoadAsync(path, ct).ConfigureAwait(true);
+        using var process = new LspServerProcess(exe!);
+        var session = LspSession.FromProcess(doc, process);
+        await using var _ = session.ConfigureAwait(true);
+        await session.StartAsync().ConfigureAwait(true);
+
+        var view = new TextEditorView();
+        var window = new Window { Content = view };
+        window.Show();
+        view.Bind(doc, session);
+        var editor = view.FindControl<TextEditor>("Editor")!;
+        editor.CaretOffset = editor.Document.GetOffset(1, 1);
+        await view.ToggleBreakpointAsync().ConfigureAwait(true);
+        var pauses = new ConcurrentQueue<int>();
+        var stepped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        view.RenameCompleted += (_, message) =>
+        {
+            if (message.StartsWith("Paused at line ", StringComparison.Ordinal)
+                && int.TryParse(message.AsSpan("Paused at line ".Length, 1), out var line))
+            {
+                pauses.Enqueue(line);
+                if (pauses.Count == 2) stepped.TrySetResult();
+            }
+        };
+        view.DebugCompleted += (_, _) => { };
+
+        await view.StartDebuggingAsync(exe!, input).WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (pauses.IsEmpty && DateTime.UtcNow < deadline)
+            await Task.Delay(10, ct).ConfigureAwait(true);
+        await view.StepDebuggingAsync().WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(true);
+        await stepped.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        Assert.Equal([1, 2], pauses.ToArray());
+        await view.StopDebuggingAsync().ConfigureAwait(true);
     }
 
     [AvaloniaFact]

@@ -115,6 +115,7 @@ The LSP tests skip when the server isn't published into
   related files, but only the current document's rename edits are applied.
 - XQuery formatting is not implemented.
 - Debugging has no step-over/step-into/step-out or variable inspection. XSLT
-  breakpoints are template-level, and XQuery breaks once per physical operator.
+  breakpoints are template-level. **F10** advances XQuery to the next distinct
+  source-located physical operator; XQuery still has no semantic step-over/step-into.
 - Compare view does not detect moves of same-name siblings (they show as value changes) or moves between different parents.
 - The unified server reports no `.xq` symbols while the file has a parse error.

@@ -285,6 +285,13 @@ public sealed partial class TextEditorView : UserControl
             return;
         }
 
+        if (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.None && _debugging)
+        {
+            e.Handled = true;
+            await StepDebuggingAsync();
+            return;
+        }
+
         if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
@@ -401,6 +408,15 @@ public sealed partial class TextEditorView : UserControl
         await _debugAdapter.ContinueAsync().ConfigureAwait(true);
         SetPausedLine(0);
         RenameCompleted?.Invoke(this, "Debugging continued");
+    }
+
+    /// <summary>Advances to the next source-level XQuery operator location.</summary>
+    public async Task StepDebuggingAsync()
+    {
+        if (_debugAdapter is null || !_debugging) return;
+        await _debugAdapter.NextAsync().ConfigureAwait(true);
+        SetPausedLine(0);
+        RenameCompleted?.Invoke(this, "Stepped to next source location");
     }
 
     /// <summary>Stops the transform and clears its paused line.</summary>

@@ -144,6 +144,9 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// <summary>Continues the active debug session.</summary>
     internal Task ContinueDebuggingAsync() => _textEditor.ContinueDebuggingAsync();
 
+    /// <summary>Advances the active debug session to the next source location.</summary>
+    internal Task StepDebuggingAsync() => _textEditor.StepDebuggingAsync();
+
     /// <summary>Stops the active debug session.</summary>
     internal Task StopDebuggingAsync() => _textEditor.StopDebuggingAsync();
 
