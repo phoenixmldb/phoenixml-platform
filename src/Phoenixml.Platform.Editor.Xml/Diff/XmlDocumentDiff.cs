@@ -28,7 +28,8 @@ public sealed record DiffChange(
     DiffKind Kind,
     string XPath,
     string? LeftValue,
-    string? RightValue);
+    string? RightValue,
+    string? RightXPath = null);
 
 /// <summary>Result of a structural diff between two documents.</summary>
 public sealed record XmlDiffResult(IReadOnlyList<DiffChange> Changes);
@@ -50,8 +51,10 @@ public static class XmlDocumentDiff
 
         var leftOrder = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var rightOrder = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var leftMap = BuildMap(left, leftOrder);
-        var rightMap = BuildMap(right, rightOrder);
+        var leftElements = new List<ElementSnapshot>();
+        var rightElements = new List<ElementSnapshot>();
+        var leftMap = BuildMap(left, leftOrder, leftElements);
+        var rightMap = BuildMap(right, rightOrder, rightElements);
 
         var changes = new List<DiffChange>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -76,13 +79,36 @@ public static class XmlDocumentDiff
             changes.Add(new DiffChange(DiffKind.Added, xpath, null, rightVal));
         }
 
-        var reported = new HashSet<string>(changes.Select(c => c.XPath), StringComparer.Ordinal);
+        var movedPairs = FindMovedPairs(leftElements, rightElements);
+        var movedRoots = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (leftNode, rightNode) in movedPairs)
+        {
+            movedRoots.Add(leftNode.XPath);
+            movedRoots.Add(rightNode.XPath);
+        }
+        changes.RemoveAll(change =>
+            movedRoots.Any(root => IsAtOrBelow(change.XPath, root)));
+
+        foreach (var (leftNode, rightNode) in movedPairs)
+        {
+            changes.Add(new DiffChange(
+                DiffKind.Moved,
+                leftNode.XPath,
+                leftNode.ShallowText,
+                rightNode.ShallowText,
+                rightNode.XPath));
+        }
+
+        var reported = new HashSet<string>(changes
+            .Where(c => c.Kind != DiffKind.Moved)
+            .Select(c => c.XPath), StringComparer.Ordinal);
+        var coveredRoots = movedRoots.ToHashSet(StringComparer.Ordinal);
         foreach (var (parent, leftChildren) in leftOrder)
         {
             if (!rightOrder.TryGetValue(parent, out var rightChildren)) continue;
             foreach (var moved in MovedChildren(leftChildren, rightChildren))
-                if (reported.Add(moved))
-                    changes.Add(new DiffChange(DiffKind.Moved, moved, leftMap[moved], rightMap[moved]));
+                if (reported.Add(moved) && !coveredRoots.Any(root => IsAtOrBelow(moved, root)))
+                    changes.Add(new DiffChange(DiffKind.Moved, moved, leftMap[moved], rightMap[moved], moved));
         }
 
         return new XmlDiffResult(changes);
@@ -125,14 +151,49 @@ public static class XmlDocumentDiff
         return keep;
     }
 
-    private static Dictionary<string, string?> BuildMap(XmlDocument doc, Dictionary<string, List<string>> order)
+    private static List<(ElementSnapshot Left, ElementSnapshot Right)> FindMovedPairs(
+        IReadOnlyList<ElementSnapshot> left,
+        IReadOnlyList<ElementSnapshot> right)
+    {
+        var leftGroups = left
+            .GroupBy(node => node.Fingerprint, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
+        var pairs = new List<(ElementSnapshot, ElementSnapshot)>();
+        foreach (var rightGroup in right.GroupBy(node => node.Fingerprint, StringComparer.Ordinal))
+        {
+            if (!leftGroups.TryGetValue(rightGroup.Key, out var leftGroup)
+                || leftGroup.Count != 1
+                || rightGroup.Count() != 1)
+                continue;
+            var l = leftGroup[0];
+            var r = rightGroup.Single();
+            if (!string.Equals(l.XPath, r.XPath, StringComparison.Ordinal))
+                pairs.Add((l, r));
+        }
+        return pairs;
+    }
+
+    private static bool IsAtOrBelow(string path, string root) =>
+        path.Equals(root, StringComparison.Ordinal)
+        || path.StartsWith(root + "/", StringComparison.Ordinal)
+        || path.StartsWith(root + "/@", StringComparison.Ordinal);
+
+    private static Dictionary<string, string?> BuildMap(
+        XmlDocument doc,
+        Dictionary<string, List<string>> order,
+        List<ElementSnapshot> elements)
     {
         var map = new Dictionary<string, string?>(StringComparer.Ordinal);
-        Walk(doc, doc.Root.Id, map, order);
+        Walk(doc, doc.Root.Id, map, order, elements);
         return map;
     }
 
-    private static void Walk(XmlDocument doc, NodeId id, Dictionary<string, string?> map, Dictionary<string, List<string>> order)
+    private static void Walk(
+        XmlDocument doc,
+        NodeId id,
+        Dictionary<string, string?> map,
+        Dictionary<string, List<string>> order,
+        List<ElementSnapshot> elements)
     {
         var node = doc.Resolve(id);
         if (node is null) return;
@@ -141,7 +202,8 @@ public static class XmlDocumentDiff
         {
             var xpath = XPathBuilder.Build(doc, id);
             // Shallow text only — element-as-container changes manifest via descendants.
-            map[xpath] = ShallowText(doc, el);
+            var shallow = ShallowText(doc, el);
+            map[xpath] = shallow;
 
             foreach (var attrId in el.Attributes)
             {
@@ -156,16 +218,37 @@ public static class XmlDocumentDiff
             foreach (var childId in el.Children)
             {
                 if (doc.Resolve(childId) is XdmElement) childPaths.Add(XPathBuilder.Build(doc, childId));
-                Walk(doc, childId, map, order);
+                Walk(doc, childId, map, order, elements);
             }
 
             order[xpath] = childPaths;
+            elements.Add(new ElementSnapshot(
+                xpath,
+                el.LocalName,
+                shallow,
+                Fingerprint(doc, el)));
         }
         else if (node is XdmDocument d)
         {
             foreach (var childId in d.Children)
-                Walk(doc, childId, map, order);
+                Walk(doc, childId, map, order, elements);
         }
+    }
+
+    private static string Fingerprint(XmlDocument doc, XdmElement element)
+    {
+        var sb = new StringBuilder();
+        sb.Append(element.LocalName).Append('[');
+        foreach (var attrId in element.Attributes.OrderBy(id => doc.Resolve(id) is XdmAttribute a ? a.LocalName : string.Empty, StringComparer.Ordinal))
+        {
+            if (doc.Resolve(attrId) is not XdmAttribute attr) continue;
+            sb.Append(attr.LocalName).Append('=').Append(attr.Value.Length).Append(':').Append(attr.Value).Append(';');
+        }
+        sb.Append(']').Append('(').Append(ShallowText(doc, element).Length).Append(':').Append(ShallowText(doc, element));
+        foreach (var childId in element.Children)
+            if (doc.Resolve(childId) is XdmElement child)
+                sb.Append(Fingerprint(doc, child));
+        return sb.Append(')').ToString();
     }
 
     private static string ShallowText(XmlDocument doc, XdmElement el)
@@ -178,4 +261,10 @@ public static class XmlDocumentDiff
         }
         return sb.ToString();
     }
+
+    private sealed record ElementSnapshot(
+        string XPath,
+        string Name,
+        string ShallowText,
+        string Fingerprint);
 }

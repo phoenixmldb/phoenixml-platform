@@ -96,9 +96,10 @@ the previous (or use the buttons), wrapping at the ends, and the header shows
 `n of N`. Removed and changed nodes come in left-document order, with a changed node
 selected in both panes; added nodes follow.
 
-Elements that exist on both sides but sit at a different position among their siblings are tinted
-blue on both sides and stepped like changes. Only the minimum set of moved children is marked.
-Same-name siblings are matched by position, so reordering those shows as value changes instead.
+Elements that exist on both sides but sit at a different position are tinted blue on both sides
+and stepped like changes. Identical subtrees are matched globally, so same-name sibling swaps and
+moves between parents are paired even when their positional XPath changes. For other reorderings,
+only the minimum set of differently named children is marked.
 
 ## Tests
 
@@ -123,5 +124,6 @@ The LSP tests skip when the server isn't published into
 - Debugging has no step-over/step-into/step-out or editable variables. XSLT
   breakpoints are template-level. **F10** advances XQuery to the next distinct
   source-located physical operator; XQuery still has no semantic step-over/step-into.
-- Compare view does not detect moves of same-name siblings (they show as value changes) or moves between different parents.
+- Compare view cannot infer identity for modified subtrees that move: the subtree must still be
+  structurally identical to be paired across parents or same-name positions.
 - The unified server reports no `.xq` symbols while the file has a parse error.

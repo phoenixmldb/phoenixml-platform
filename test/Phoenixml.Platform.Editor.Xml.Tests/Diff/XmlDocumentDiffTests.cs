@@ -113,4 +113,52 @@ public class XmlDocumentDiffTests
         Assert.Equal(1, DiffIndexBuilder.Build(a, diff, DiffSide.Left).Count);
         Assert.Equal(1, DiffIndexBuilder.Build(b, diff, DiffSide.Right).Count);
     }
+
+    [Fact]
+    public void SameNameSiblingsWithStableContentAreReportedAsMoves()
+    {
+        var a = Parse("<r><item id=\"a\"/><item id=\"b\"/></r>");
+        var b = Parse("<r><item id=\"b\"/><item id=\"a\"/></r>");
+        var moves = XmlDocumentDiff.Compute(a, b).Changes.Where(c => c.Kind == DiffKind.Moved).ToArray();
+        Assert.Equal(2, moves.Length);
+        Assert.Contains(moves, c => c.XPath == "/r/item[1]" && c.RightXPath == "/r/item[2]");
+        Assert.Contains(moves, c => c.XPath == "/r/item[2]" && c.RightXPath == "/r/item[1]");
+        Assert.DoesNotContain(moves.SelectMany(c => XmlDocumentDiffForTest.Paths(c)), p => p.EndsWith("@id", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void IdenticalSubtreeMovedBetweenParentsPairsItsOldAndNewPaths()
+    {
+        var a = Parse("<r><a><item id=\"x\"/></a><b/></r>");
+        var b = Parse("<r><a/><b><item id=\"x\"/></b></r>");
+        var diff = XmlDocumentDiff.Compute(a, b);
+        var move = Assert.Single(diff.Changes, c => c.Kind == DiffKind.Moved && c.XPath == "/r/a/item");
+        Assert.Equal("/r/b/item", move.RightXPath);
+        Assert.DoesNotContain(diff.Changes, c => c.Kind is DiffKind.Added or DiffKind.Removed && c.XPath.Contains("item", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MoveStepPairsDifferentPaths()
+    {
+        var a = Parse("<r><item id=\"a\"/><item id=\"b\"/></r>");
+        var b = Parse("<r><item id=\"b\"/><item id=\"a\"/></r>");
+        var diff = XmlDocumentDiff.Compute(a, b);
+        var left = DiffIndexBuilder.Build(a, diff, DiffSide.Left);
+        var right = DiffIndexBuilder.Build(b, diff, DiffSide.Right);
+        var steps = DiffSteps.Build(a, b, left, right);
+        Assert.All(steps, step =>
+        {
+            Assert.NotNull(step.Left);
+            Assert.NotNull(step.Right);
+        });
+    }
+
+    private static class XmlDocumentDiffForTest
+    {
+        public static IEnumerable<string> Paths(DiffChange change)
+        {
+            yield return change.XPath;
+            if (change.RightXPath is not null) yield return change.RightXPath;
+        }
+    }
 }

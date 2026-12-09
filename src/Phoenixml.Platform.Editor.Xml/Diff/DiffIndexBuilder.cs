@@ -25,6 +25,7 @@ public static class DiffIndexBuilder
         ArgumentNullException.ThrowIfNull(diff);
 
         var wanted = new Dictionary<string, DiffKind>(StringComparer.Ordinal);
+        var counterparts = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var change in diff.Changes)
         {
             var include = (side, change.Kind) switch
@@ -36,7 +37,21 @@ public static class DiffIndexBuilder
                 (_, DiffKind.Moved) => true,
                 _ => false,
             };
-            if (include) wanted[change.XPath] = change.Kind;
+            if (include)
+            {
+                if (side == DiffSide.Right && change.RightXPath is { } rightPath)
+                {
+                    wanted[rightPath] = change.Kind;
+                    if (change.Kind == DiffKind.Moved)
+                        counterparts[rightPath] = change.XPath;
+                }
+                else
+                {
+                    wanted[change.XPath] = change.Kind;
+                    if (change.Kind == DiffKind.Moved && change.RightXPath is { } right)
+                        counterparts[change.XPath] = right;
+                }
+            }
         }
 
         var entries = new OrderedEntries();
@@ -45,6 +60,12 @@ public static class DiffIndexBuilder
 
         var idx = new DiffIndex();
         idx.Reset(entries);
+        foreach (var (path, otherPath) in counterparts)
+        {
+            foreach (var (id, _) in entries)
+                if (string.Equals(XPathBuilder.Build(doc, id), path, StringComparison.Ordinal))
+                    idx.SetCounterpart(id, otherPath);
+        }
         return idx;
     }
 
