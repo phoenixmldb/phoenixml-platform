@@ -119,6 +119,10 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
     public Task ContinueAsync() =>
         _client.RequestAsync("continue", new JsonObject { ["threadId"] = 1 });
 
+    /// <summary>Resumes until the next source-level execution point.</summary>
+    public Task NextAsync() =>
+        _client.RequestAsync("next", new JsonObject { ["threadId"] = 1 });
+
     private void OnEvent(object? sender, DapEventArgs e)
     {
         if (e.Name == "initialized")

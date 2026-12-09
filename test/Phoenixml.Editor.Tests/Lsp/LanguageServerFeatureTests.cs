@@ -208,4 +208,42 @@ public class LanguageServerFeatureTests
         Assert.Equal("234", result.Output);
         Assert.Null(result.Error);
     }
+
+    [Fact]
+    public async Task XQueryDebugAdapterNextStopsOnTheNextLine()
+    {
+        var exe = ServerPath();
+        Assert.SkipWhen(exe is null, "phoenixml-lsp has not been published");
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xq");
+        var input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        const string Query = "for $x in (1)\nreturn $x + 1";
+        await File.WriteAllTextAsync(path, Query, ct).ConfigureAwait(true);
+        await File.WriteAllTextAsync(input, "<root/>", ct).ConfigureAwait(true);
+        var pauses = new System.Collections.Concurrent.ConcurrentQueue<XsltDebugFrame>();
+        var secondPause = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completed = new TaskCompletionSource<XsltDebugResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var adapter = await XsltDebugAdapter.StartAsync(
+            exe!, path, Query, input, [1],
+            frame =>
+            {
+                pauses.Enqueue(frame);
+                if (pauses.Count == 2) secondPause.TrySetResult();
+            },
+            result => completed.TrySetResult(result),
+            language: "xquery").WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        await using var _ = adapter.ConfigureAwait(true);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (pauses.IsEmpty && DateTime.UtcNow < deadline)
+            await Task.Delay(10, ct).ConfigureAwait(true);
+        Assert.Equal(1, pauses.First().Line);
+
+        await adapter.NextAsync().WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(true);
+        await secondPause.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        Assert.Equal(2, pauses.Last().Line);
+        await adapter.ContinueAsync().WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(true);
+        var result = await completed.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(true);
+        Assert.Equal("2", result.Output);
+    }
 }
