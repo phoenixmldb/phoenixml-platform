@@ -17,6 +17,8 @@ public class DebugPanelTests
         var start = panel.FindControl<Button>("StartButton")!;
         var cont = panel.FindControl<Button>("ContinueButton")!;
         var next = panel.FindControl<Button>("NextButton")!;
+        var stepIn = panel.FindControl<Button>("StepInButton")!;
+        var stepOut = panel.FindControl<Button>("StepOutButton")!;
         var stop = panel.FindControl<Button>("StopButton")!;
 
         Assert.True(start.IsEnabled);
@@ -32,6 +34,8 @@ public class DebugPanelTests
         panel.SetVariables([new XsltDebugVariable("$x", "42")]);
         Assert.True(cont.IsEnabled);
         Assert.True(next.IsEnabled);
+        Assert.True(stepIn.IsEnabled);
+        Assert.True(stepOut.IsEnabled);
         Assert.True(stop.IsEnabled);
         var vars = panel.FindControl<ItemsControl>("Variables")!.ItemsSource as IReadOnlyList<XsltDebugVariable>;
         Assert.Single(vars!);
@@ -53,6 +57,8 @@ public class DebugPanelTests
         panel.StartRequested += () => { calls.Add("start"); return Task.CompletedTask; };
         panel.ContinueRequested += () => { calls.Add("continue"); return Task.CompletedTask; };
         panel.NextRequested += () => { calls.Add("next"); return Task.CompletedTask; };
+        panel.StepInRequested += () => { calls.Add("step-in"); return Task.CompletedTask; };
+        panel.StepOutRequested += () => { calls.Add("step-out"); return Task.CompletedTask; };
         panel.StopRequested += () => { calls.Add("stop"); return Task.CompletedTask; };
         var window = new Window { Content = panel };
         window.Show();
@@ -60,9 +66,11 @@ public class DebugPanelTests
         panel.SetState(DebugPanelState.Paused, "paused");
         panel.FindControl<Button>("ContinueButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         panel.FindControl<Button>("NextButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        panel.FindControl<Button>("StepInButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        panel.FindControl<Button>("StepOutButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         panel.FindControl<Button>("StopButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await Task.Yield();
 
-        Assert.Equal(["continue", "next", "stop"], calls);
+        Assert.Equal(["continue", "next", "step-in", "step-out", "stop"], calls);
     }
 }

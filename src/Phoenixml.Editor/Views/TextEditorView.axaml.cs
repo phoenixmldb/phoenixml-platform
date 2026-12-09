@@ -297,6 +297,20 @@ public sealed partial class TextEditorView : UserControl
             return;
         }
 
+        if (e.Key == Key.F11 && e.KeyModifiers == KeyModifiers.None && _debugging)
+        {
+            e.Handled = true;
+            await StepIntoDebuggingAsync();
+            return;
+        }
+
+        if (e.Key == Key.F11 && e.KeyModifiers == KeyModifiers.Shift && _debugging)
+        {
+            e.Handled = true;
+            await StepOutOfDebuggingAsync();
+            return;
+        }
+
         if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
@@ -445,7 +459,29 @@ public sealed partial class TextEditorView : UserControl
         SetPausedLine(0);
         DebugStateChanged?.Invoke(this, new(
             DebugPanelState.Running, "Running after next", null, null));
-        RenameCompleted?.Invoke(this, "Stepped to next source location");
+        RenameCompleted?.Invoke(this, "Stepped over next source location");
+    }
+
+    /// <summary>Steps into a call made by the paused source location.</summary>
+    public async Task StepIntoDebuggingAsync()
+    {
+        if (_debugAdapter is null || !_debugging) return;
+        await _debugAdapter.StepInAsync().ConfigureAwait(true);
+        SetPausedLine(0);
+        DebugStateChanged?.Invoke(this, new(
+            DebugPanelState.Running, "Stepping into call", null, null));
+        RenameCompleted?.Invoke(this, "Stepping into call");
+    }
+
+    /// <summary>Steps out of the current XQuery function call.</summary>
+    public async Task StepOutOfDebuggingAsync()
+    {
+        if (_debugAdapter is null || !_debugging) return;
+        await _debugAdapter.StepOutAsync().ConfigureAwait(true);
+        SetPausedLine(0);
+        DebugStateChanged?.Invoke(this, new(
+            DebugPanelState.Running, "Stepping out of call", null, null));
+        RenameCompleted?.Invoke(this, "Stepping out of call");
     }
 
     /// <summary>Stops the transform and clears its paused line.</summary>

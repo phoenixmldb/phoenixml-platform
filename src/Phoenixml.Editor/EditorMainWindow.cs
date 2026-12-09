@@ -149,6 +149,8 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
 
     /// <summary>Advances the active debug session to the next source location.</summary>
     internal Task StepDebuggingAsync() => _textEditor.StepDebuggingAsync();
+    internal Task StepIntoDebuggingAsync() => _textEditor.StepIntoDebuggingAsync();
+    internal Task StepOutOfDebuggingAsync() => _textEditor.StepOutOfDebuggingAsync();
 
     /// <summary>Stops the active debug session.</summary>
     internal Task StopDebuggingAsync() => _textEditor.StopDebuggingAsync();
@@ -337,6 +339,8 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         _debugPanel.StartRequested += StartDebuggingAsync;
         _debugPanel.ContinueRequested += ContinueDebuggingAsync;
         _debugPanel.NextRequested += StepDebuggingAsync;
+        _debugPanel.StepInRequested += StepIntoDebuggingAsync;
+        _debugPanel.StepOutRequested += StepOutOfDebuggingAsync;
         _debugPanel.StopRequested += StopDebuggingAsync;
         _textEditor.DebugStateChanged += (_, state) =>
         {
