@@ -130,6 +130,14 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
     public Task NextAsync() =>
         _client.RequestAsync("next", new JsonObject { ["threadId"] = 1 });
 
+    /// <summary>Steps into a call at the current source location.</summary>
+    public Task StepInAsync() =>
+        _client.RequestAsync("stepIn", new JsonObject { ["threadId"] = 1 });
+
+    /// <summary>Steps out to the caller's source location.</summary>
+    public Task StepOutAsync() =>
+        _client.RequestAsync("stepOut", new JsonObject { ["threadId"] = 1 });
+
     private void OnEvent(object? sender, DapEventArgs e)
     {
         if (e.Name == "initialized")

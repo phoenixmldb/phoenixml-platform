@@ -65,6 +65,8 @@ gutter toggles the corresponding line. Breakpoints are saved per absolute source
 Starting a debug run opens a docked Debug panel with state-aware Start, Continue, Next and Stop
 buttons, the current frame, and terminal output. The completed result still opens in a document
 tab so it can be saved and inspected independently.
+XQuery supports semantic stepping: **F10** steps over a call, **F11** steps into it, and
+**Shift+F11** steps out to the caller.
 At an XQuery pause, the panel lists in-scope variables plus the context item, position and size.
 Values are snapshot strings bounded to 240 characters so large values cannot flood the UI.
 
@@ -122,7 +124,7 @@ The LSP tests skip when the server isn't published into
   caret to the returned line and column. Rename now confirms and applies
   cross-file edits: open documents remain dirty for normal undo/save, while
   unopened files are updated atomically on disk.
-- Debugging has no step-over/step-into/step-out or editable variables. XSLT
+- Debugging has no editable variables. XSLT
   breakpoints are template-level. **F10** advances XQuery to the next distinct
   source-located physical operator; XQuery still has no semantic step-over/step-into.
 - Compare view cannot infer identity for modified subtrees that move: the subtree must still be

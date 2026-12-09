@@ -59,15 +59,19 @@ internal static class TransformMenu
         breakpoint.Click += async (_, _) => await window.ToggleBreakpointAsync();
         var debugContinue = new MenuItem { Header = "_Continue Debugging (F5)" };
         debugContinue.Click += async (_, _) => await window.ContinueDebuggingAsync();
-        var debugStep = new MenuItem { Header = "_Next Source Location (F10)" };
+        var debugStep = new MenuItem { Header = "Step _Over (F10)" };
         debugStep.Click += async (_, _) => await window.StepDebuggingAsync();
+        var debugStepIn = new MenuItem { Header = "Step _Into (F11)" };
+        debugStepIn.Click += async (_, _) => await window.StepIntoDebuggingAsync();
+        var debugStepOut = new MenuItem { Header = "Step _Out (Shift+F11)" };
+        debugStepOut.Click += async (_, _) => await window.StepOutOfDebuggingAsync();
         var debugStop = new MenuItem { Header = "S_top Debugging (Shift+F5)" };
         debugStop.Click += async (_, _) => await window.StopDebuggingAsync();
 
         return new MenuItem
         {
             Header = "_Transform",
-            ItemsSource = new object[] { run, again, new Separator(), debug, breakpoint, debugContinue, debugStep, debugStop, new Separator(), preview },
+            ItemsSource = new object[] { run, again, new Separator(), debug, breakpoint, debugContinue, debugStep, debugStepIn, debugStepOut, debugStop, new Separator(), preview },
         };
     }
 

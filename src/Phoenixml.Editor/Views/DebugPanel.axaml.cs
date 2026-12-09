@@ -14,6 +14,8 @@ public sealed partial class DebugPanel : UserControl
         this.FindControl<Button>("StartButton")!.Click += async (_, _) => await RaiseAsync(StartRequested);
         this.FindControl<Button>("ContinueButton")!.Click += async (_, _) => await RaiseAsync(ContinueRequested);
         this.FindControl<Button>("NextButton")!.Click += async (_, _) => await RaiseAsync(NextRequested);
+        this.FindControl<Button>("StepInButton")!.Click += async (_, _) => await RaiseAsync(StepInRequested);
+        this.FindControl<Button>("StepOutButton")!.Click += async (_, _) => await RaiseAsync(StepOutRequested);
         this.FindControl<Button>("StopButton")!.Click += async (_, _) => await RaiseAsync(StopRequested);
         SetState(DebugPanelState.Ready, "No active debug frame");
     }
@@ -22,6 +24,8 @@ public sealed partial class DebugPanel : UserControl
     public event Func<Task>? StartRequested;
     public event Func<Task>? ContinueRequested;
     public event Func<Task>? NextRequested;
+    public event Func<Task>? StepInRequested;
+    public event Func<Task>? StepOutRequested;
     public event Func<Task>? StopRequested;
 #pragma warning restore CA1003
 
@@ -33,6 +37,8 @@ public sealed partial class DebugPanel : UserControl
         this.FindControl<Button>("StartButton")!.IsEnabled = state is DebugPanelState.Ready or DebugPanelState.Completed or DebugPanelState.Failed;
         this.FindControl<Button>("ContinueButton")!.IsEnabled = state == DebugPanelState.Paused;
         this.FindControl<Button>("NextButton")!.IsEnabled = state == DebugPanelState.Paused;
+        this.FindControl<Button>("StepInButton")!.IsEnabled = state == DebugPanelState.Paused;
+        this.FindControl<Button>("StepOutButton")!.IsEnabled = state == DebugPanelState.Paused;
         this.FindControl<Button>("StopButton")!.IsEnabled = state is DebugPanelState.Running or DebugPanelState.Paused;
     }
 

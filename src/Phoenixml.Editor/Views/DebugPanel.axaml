@@ -11,6 +11,8 @@
                         <Button Name="StartButton" Content="Start" />
                         <Button Name="ContinueButton" Content="Continue" />
                         <Button Name="NextButton" Content="Next" />
+                        <Button Name="StepInButton" Content="Step In" />
+                        <Button Name="StepOutButton" Content="Step Out" />
                         <Button Name="StopButton" Content="Stop" />
                     </StackPanel>
                     <TextBlock Name="StateText" HorizontalAlignment="Right" VerticalAlignment="Center"
