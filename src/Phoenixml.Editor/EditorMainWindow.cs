@@ -328,7 +328,9 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         // Shift+F12 toggles in references, outline auto-restores when the panel is dismissed.
         _referencesView.IsVisible = false;
         _referencesView.ReferenceActivated += (_, loc) =>
-            _textEditor.MoveCaretTo(loc.Range.Start.Line, loc.Range.Start.Character);
+            _ = NavigateToLocationAsync(loc);
+        _textEditor.DefinitionRequested += (_, loc) =>
+            _ = NavigateToLocationAsync(loc);
         _textEditor.RenameCompleted += (_, msg) => NotifyAction(msg);
         _textEditor.WorkspaceEditApplier = ApplyRenameWorkspaceEditAsync;
         _textEditor.DebugLaunchRequested += async (_, _) => await StartDebuggingAsync();
@@ -1105,6 +1107,53 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             Avalonia.Threading.Dispatcher.UIThread.Post(() => _outlineView.SetSymbols(symbols));
         }
         catch (InvalidOperationException) { /* session disposed mid-flight */ }
+    }
+
+    internal async Task NavigateToLocationAsync(Lsp.LspLocation location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        if (!Uri.TryCreate(location.Uri, UriKind.Absolute, out var uri) || !uri.IsFile)
+        {
+            NotifyAction($"Cannot navigate to {location.Uri}");
+            return;
+        }
+
+        var path = Path.GetFullPath(uri.LocalPath);
+        var tab = _state.Tabs.FirstOrDefault(t =>
+            t.Document.Source is { IsFile: true } source
+            && string.Equals(
+                Path.GetFullPath(source.LocalPath),
+                path,
+                OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal));
+
+        if (tab is null)
+        {
+            try
+            {
+                var document = await TextDocument.LoadAsync(path, CancellationToken.None).ConfigureAwait(true);
+                tab = _state.OpenDocument(document);
+                Settings.RecordRecentFile(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                NotifyAction($"Cannot open definition: {ex.Message}");
+                return;
+            }
+        }
+        else
+        {
+            _state.ActiveTab = tab;
+        }
+
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_state.ActiveDocument is not TextDocument) return;
+            _textEditor.MoveCaretTo(
+                location.Range.Start.Line,
+                location.Range.Start.Character);
+        });
     }
 
     /// <summary>
