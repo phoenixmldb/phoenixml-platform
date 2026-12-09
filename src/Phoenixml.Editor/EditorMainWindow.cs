@@ -342,6 +342,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         _debugPanel.StepInRequested += StepIntoDebuggingAsync;
         _debugPanel.StepOutRequested += StepOutOfDebuggingAsync;
         _debugPanel.VariableEditRequested += _textEditor.SetDebugVariableAsync;
+        _debugPanel.EvaluateRequested += _textEditor.EvaluateDebugExpressionAsync;
         _debugPanel.StopRequested += StopDebuggingAsync;
         _textEditor.DebugStateChanged += (_, state) =>
         {

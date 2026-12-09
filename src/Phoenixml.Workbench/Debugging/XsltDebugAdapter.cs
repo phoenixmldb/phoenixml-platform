@@ -200,6 +200,18 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
         return body["value"]?.GetValue<string>() ?? value;
     }
 
+    /// <summary>Evaluates an expression in the paused XQuery context.</summary>
+    public async Task<string> EvaluateAsync(string expression)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        var body = await _client.RequestAsync("evaluate", new JsonObject
+        {
+            ["expression"] = expression,
+            ["context"] = "watch",
+        }).ConfigureAwait(false);
+        return body["result"]?.GetValue<string>() ?? string.Empty;
+    }
+
     private static Process StartProcess(string executable)
     {
         var process = new Process

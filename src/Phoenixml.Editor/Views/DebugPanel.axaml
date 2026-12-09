@@ -43,6 +43,18 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
+            <Border DockPanel.Dock="Top" Background="#202020" Padding="6,3">
+                <DockPanel>
+                    <Button Name="EvaluateButton" DockPanel.Dock="Right" Content="Evaluate"
+                            Margin="4,0,0,0" />
+                    <TextBox Name="EvaluateText" Watermark="Evaluate XQuery..."
+                             FontFamily="Cascadia Mono, Consolas, monospace"
+                             KeyDown="OnEvaluateKeyDown" />
+                </DockPanel>
+            </Border>
+            <TextBlock Name="EvaluateResult" DockPanel.Dock="Top" Padding="6,2"
+                       Foreground="#9CDCFE" FontFamily="Cascadia Mono, Consolas, monospace"
+                       TextWrapping="Wrap" />
             <ScrollViewer Name="OutputScroll">
                 <TextBox Name="OutputText"
                          IsReadOnly="True"

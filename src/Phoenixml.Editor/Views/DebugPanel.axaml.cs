@@ -1,6 +1,7 @@
 using System;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Avalonia.Markup.Xaml;
 using Phoenixml.Workbench.Debugging;
@@ -19,6 +20,7 @@ public sealed partial class DebugPanel : UserControl
         this.FindControl<Button>("StepInButton")!.Click += async (_, _) => await RaiseAsync(StepInRequested);
         this.FindControl<Button>("StepOutButton")!.Click += async (_, _) => await RaiseAsync(StepOutRequested);
         this.FindControl<Button>("StopButton")!.Click += async (_, _) => await RaiseAsync(StopRequested);
+        this.FindControl<Button>("EvaluateButton")!.Click += async (_, _) => await EvaluateAsync();
         SetState(DebugPanelState.Ready, "No active debug frame");
     }
 
@@ -29,6 +31,7 @@ public sealed partial class DebugPanel : UserControl
     public event Func<Task>? StepInRequested;
     public event Func<Task>? StepOutRequested;
     public event Func<Task>? StopRequested;
+    public event Func<string, Task<string>>? EvaluateRequested;
     /// <summary>Raised when the user applies an edited scalar.</summary>
     public event Func<string, string, Task<bool>>? VariableEditRequested;
 #pragma warning restore CA1003
@@ -43,6 +46,7 @@ public sealed partial class DebugPanel : UserControl
         this.FindControl<Button>("NextButton")!.IsEnabled = state == DebugPanelState.Paused;
         this.FindControl<Button>("StepInButton")!.IsEnabled = state == DebugPanelState.Paused;
         this.FindControl<Button>("StepOutButton")!.IsEnabled = state == DebugPanelState.Paused;
+        this.FindControl<Button>("EvaluateButton")!.IsEnabled = state == DebugPanelState.Paused;
         this.FindControl<Button>("StopButton")!.IsEnabled = state is DebugPanelState.Running or DebugPanelState.Paused;
     }
 
@@ -69,6 +73,34 @@ public sealed partial class DebugPanel : UserControl
 
     private static Task RaiseAsync(Func<Task>? handler) =>
         handler?.Invoke() ?? Task.CompletedTask;
+
+    private async void OnEvaluateKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await EvaluateAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Evaluates the current expression through the host and displays the result.</summary>
+    public async Task EvaluateAsync()
+    {
+        if (EvaluateRequested is null) return;
+        var expression = this.FindControl<TextBox>("EvaluateText")!.Text ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(expression)) return;
+        var result = this.FindControl<TextBlock>("EvaluateResult")!;
+        try
+        {
+            result.Text = await EvaluateRequested(expression).ConfigureAwait(true);
+            result.Foreground = Brushes.SkyBlue;
+        }
+        catch (InvalidOperationException ex)
+        {
+            result.Text = ex.Message;
+            result.Foreground = Brushes.IndianRed;
+        }
+    }
 
     private async void OnVariableKeyDown(object? sender, KeyEventArgs e)
     {
