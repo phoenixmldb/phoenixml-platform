@@ -12,6 +12,7 @@ using Phoenixml.Workbench.Find;
 using Phoenixml.Editor.Menus;
 using Phoenixml.Editor.Quit;
 using Phoenixml.Workbench.Settings;
+using Phoenixml.Workbench.Lsp;
 using Phoenixml.Editor.Validation;
 using Phoenixml.Workbench.Validation;
 using Phoenixml.Workbench.ViewModels;
@@ -20,6 +21,7 @@ using ViewModels = Phoenixml.Workbench.ViewModels;
 using Phoenixml.Platform.Abstractions.Documents;
 using Phoenixml.Platform.Abstractions.Editing;
 using Phoenixml.Platform.Editor.Xml;
+using Phoenixml.Platform.Editor.Text;
 using Phoenixml.Platform.Editor.Xml.Clipboard;
 using Phoenixml.Platform.Editor.Xml.Editing;
 using Phoenixml.Platform.Editor.Xml.Navigation;
@@ -154,6 +156,117 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
     /// <summary>Toggles a breakpoint at the text-editor caret.</summary>
     internal Task ToggleBreakpointAsync() => _textEditor.ToggleBreakpointAsync();
 
+    internal Func<int, int, Task<bool>>? ConfirmMultiFileRename { get; set; }
+
+    internal async Task<RenameApplyResult> ApplyRenameWorkspaceEditAsync(LspWorkspaceEdit edit)
+    {
+        var current = _state.ActiveDocument as TextDocument;
+        if (current?.Source is not Uri currentUri)
+            return new RenameApplyResult(0, 0, 0);
+
+        var files = edit.Changes?
+            .Where(pair => pair.Value.Length > 0)
+            .ToArray() ?? [];
+        var others = files
+            .Where(pair => !SameFileUri(pair.Key, currentUri))
+            .ToArray();
+        if (others.Length > 0)
+        {
+            var confirm = ConfirmMultiFileRename ?? (async (fileCount, editCount) =>
+            {
+                var names = others
+                    .Select(pair => Uri.TryCreate(pair.Key, UriKind.Absolute, out var uri) && uri.IsFile
+                        ? Path.GetFileName(uri.LocalPath)
+                        : pair.Key)
+                    .ToArray();
+                return await Views.CrossFileRenameDialog.ShowAsync(_window, names).ConfigureAwait(true);
+            });
+            if (!await confirm(others.Length, others.Sum(pair => pair.Value.Length)).ConfigureAwait(true))
+                return new RenameApplyResult(0, 0, 0);
+        }
+
+        var appliedFiles = 0;
+        var appliedEdits = 0;
+        var failedFiles = 0;
+        var openByPath = _state.Tabs
+            .Select(tab => tab.Document)
+            .OfType<TextDocument>()
+            .Where(document => document.Source is { IsFile: true })
+            .GroupBy(document => Path.GetFullPath(document.Source!.LocalPath), FilePathComparer)
+            .ToDictionary(group => group.Key, group => group.First(), FilePathComparer);
+
+        foreach (var (uriText, edits) in files)
+        {
+            try
+            {
+                if (!Uri.TryCreate(uriText, UriKind.Absolute, out var uri) || !uri.IsFile)
+                {
+                    failedFiles++;
+                    NotifyAction($"Rename skipped unsupported URI: {uriText}");
+                    continue;
+                }
+
+                var path = Path.GetFullPath(uri.LocalPath);
+                var wasOpen = openByPath.TryGetValue(path, out var open);
+                if (wasOpen)
+                {
+                    if (ReferenceEquals(open, current))
+                        appliedEdits += _textEditor.ApplyTextEditsToCurrentDocument(edits);
+                    else
+                    {
+                        open!.ReplaceAll(LspTextEditApplier.Apply(open.Text, edits));
+                        appliedEdits += edits.Length;
+                    }
+                }
+                else
+                {
+                    var original = await File.ReadAllTextAsync(path).ConfigureAwait(true);
+                    await WriteAllTextAtomicallyAsync(
+                        path,
+                        LspTextEditApplier.Apply(original, edits),
+                        CancellationToken.None).ConfigureAwait(true);
+                    appliedEdits += edits.Length;
+                }
+
+                appliedFiles++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                failedFiles++;
+                NotifyAction($"Rename failed in {Path.GetFileName(uriText)}: {ex.Message}");
+            }
+        }
+
+        return new RenameApplyResult(appliedFiles, appliedEdits, failedFiles);
+    }
+
+    private static StringComparer FilePathComparer =>
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private static bool SameFileUri(string uriText, Uri other)
+    {
+        if (!Uri.TryCreate(uriText, UriKind.Absolute, out var uri) || !uri.IsFile || !other.IsFile)
+            return string.Equals(uriText, other.AbsoluteUri, StringComparison.Ordinal);
+        return FilePathComparer.Equals(Path.GetFullPath(uri.LocalPath), Path.GetFullPath(other.LocalPath));
+    }
+
+    private static async Task WriteAllTextAtomicallyAsync(
+        string path, string text, CancellationToken cancellationToken)
+    {
+        var temp = Path.Combine(
+            Path.GetDirectoryName(path) ?? ".",
+            $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            await File.WriteAllTextAsync(temp, text, cancellationToken).ConfigureAwait(true);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
     private void ApplyAppearance()
     {
         void Apply()
@@ -217,6 +330,7 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
         _referencesView.ReferenceActivated += (_, loc) =>
             _textEditor.MoveCaretTo(loc.Range.Start.Line, loc.Range.Start.Character);
         _textEditor.RenameCompleted += (_, msg) => NotifyAction(msg);
+        _textEditor.WorkspaceEditApplier = ApplyRenameWorkspaceEditAsync;
         _textEditor.DebugLaunchRequested += async (_, _) => await StartDebuggingAsync();
         _debugPanel.StartRequested += StartDebuggingAsync;
         _debugPanel.ContinueRequested += ContinueDebuggingAsync;
