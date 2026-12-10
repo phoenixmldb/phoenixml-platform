@@ -67,6 +67,8 @@ buttons, the current frame, and terminal output. The completed result still open
 tab so it can be saved and inspected independently.
 XQuery supports semantic stepping: **F10** steps over a call, **F11** steps into it, and
 **Shift+F11** steps out to the caller.
+These shortcuts also work in XSLT, where stepping follows template depth and stops at mapped
+template entries rather than instructions inside a template body.
 At an XQuery pause, the panel lists in-scope variables plus the context item, position and size.
 Values are snapshot strings bounded to 240 characters so large values cannot flood the UI.
 Primitive scalar variables can be edited in place; press Enter or leave the field to apply.
@@ -77,8 +79,7 @@ and focus. Update expressions are rejected; results appear inline without resumi
 
 XSLT breakpoints resolve at `xsl:template match="..."` entries. XQuery breakpoints resolve at
 physical-operator source locations such as function calls and FLWOR expressions; one physical
-operator stops once per run. XSLT still lacks source stepping, and neither language supports
-expression evaluation yet.
+operator stops once per run. Neither language supports expression evaluation yet.
 
 ### LSP client fixes
 
