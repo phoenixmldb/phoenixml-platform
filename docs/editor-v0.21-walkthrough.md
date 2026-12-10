@@ -129,7 +129,8 @@ The LSP tests skip when the server isn't published into
   caret to the returned line and column. Rename now confirms and applies
   cross-file edits: open documents remain dirty for normal undo/save, while
   unopened files are updated atomically on disk.
-- XSLT breakpoints remain template-level and have continue but not source stepping.
+- XSLT breakpoints remain template-level. Stepping follows template-event depth, so a step can
+advance only to the next mapped `xsl:template`, not inside a template body.
 - Compare view cannot infer identity for modified subtrees that move: the subtree must still be
   structurally identical to be paired across parents or same-name positions.
 - The tolerant XQuery outline is lexical during parse errors; it may omit declarations whose
