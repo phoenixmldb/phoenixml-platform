@@ -28,8 +28,8 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
     <!-- PhoenixmlDb -->
-    <PackageVersion Include="PhoenixmlDb.Core" Version="2.8.0" />
-    <PackageVersion Include="PhoenixmlDb.XQuery" Version="3.2.0" />
-    <PackageVersion Include="PhoenixmlDb.Xslt" Version="3.2.0" />
+    <PackageVersion Include="PhoenixmlDb.Core" Version="2.8.1" />
+    <PackageVersion Include="PhoenixmlDb.XQuery" Version="3.3.0" />
+    <PackageVersion Include="PhoenixmlDb.Xslt" Version="3.3.0" />
   </ItemGroup>
 </Project>
