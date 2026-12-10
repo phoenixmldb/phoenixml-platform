@@ -217,6 +217,7 @@ public class LanguageServerFeatureTests
         Assert.Contains(frame.Variables!, variable =>
             variable.Name == "$x" && variable.Value == "1" && variable.Editable);
         Assert.Equal("7", await adapter.SetVariableAsync("$x", "7").ConfigureAwait(true));
+        Assert.Equal("14", await adapter.EvaluateAsync("$x + 7").ConfigureAwait(true));
 
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (!completed.Task.IsCompleted && DateTime.UtcNow < deadline)

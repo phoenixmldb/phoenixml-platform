@@ -73,4 +73,18 @@ public class DebugPanelTests
 
         Assert.Equal(["continue", "next", "step-in", "step-out", "stop"], calls);
     }
+
+    [AvaloniaFact]
+    public async Task EvaluationShowsThePausedExpressionResult()
+    {
+        var panel = new DebugPanel();
+        panel.EvaluateRequested += expression =>
+            Task.FromResult(expression == "$x + 1" ? "8" : throw new InvalidOperationException("bad expression"));
+        var window = new Window { Content = panel };
+        window.Show();
+        panel.SetState(DebugPanelState.Paused, "paused");
+        panel.FindControl<TextBox>("EvaluateText")!.Text = "$x + 1";
+        await panel.EvaluateAsync().ConfigureAwait(true);
+        Assert.Equal("8", panel.FindControl<TextBlock>("EvaluateResult")!.Text);
+    }
 }

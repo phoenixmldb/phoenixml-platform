@@ -72,6 +72,8 @@ Values are snapshot strings bounded to 240 characters so large values cannot flo
 Primitive scalar variables can be edited in place; press Enter or leave the field to apply.
 Invalid values are rejected without changing the running query. Nodes, maps, arrays, sequences
 and the context item remain read-only.
+The evaluate box runs XQuery expressions in an isolated context seeded from the paused variables
+and focus. Update expressions are rejected; results appear inline without resuming execution.
 
 XSLT breakpoints resolve at `xsl:template match="..."` entries. XQuery breakpoints resolve at
 physical-operator source locations such as function calls and FLWOR expressions; one physical

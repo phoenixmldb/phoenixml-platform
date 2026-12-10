@@ -501,6 +501,14 @@ public sealed partial class TextEditorView : UserControl
         }
     }
 
+    /// <summary>Evaluates an expression in the paused XQuery context.</summary>
+    public async Task<string> EvaluateDebugExpressionAsync(string expression)
+    {
+        if (_debugAdapter is null || !_debugging)
+            throw new InvalidOperationException("Execution is not paused");
+        return await _debugAdapter.EvaluateAsync(expression).ConfigureAwait(true);
+    }
+
     /// <summary>Stops the transform and clears its paused line.</summary>
     public async Task StopDebuggingAsync(bool notify = true)
     {
