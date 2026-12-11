@@ -5,7 +5,7 @@
     <IsPackable>false</IsPackable>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationIcon></ApplicationIcon>
-    <Description>Phoenixml.Editor — XML/XSD authoring app. v0.1 minimum-viable runnable.</Description>
+    <Description>Phoenixml.Editor — XML, XSLT and XQuery authoring app with integrated language services and debugging.</Description>
     <!-- CA1515: Avalonia requires App to be public (XAML loader resolves it by name at runtime).
          NU1903: Tmds.DBus.Protocol 0.20.0 high-severity advisory — transitive via Avalonia.Desktop
          on Linux. Not shipped; suppress rather than pin a patched transitive.
@@ -54,11 +54,28 @@
     <PropertyGroup>
       <PhoenixmlMonorepoDir Condition="'$(PhoenixmlMonorepoDir)' == ''">$(MSBuildThisFileDirectory)../../../phoenixml/</PhoenixmlMonorepoDir>
       <_LspToolsDir>$(OutputPath)tools</_LspToolsDir>
-      <_LspSrc>$(PhoenixmlMonorepoDir)devtools/src/PhoenixmlDb.LanguageServer</_LspSrc>
+      <_LspSrc>$(PhoenixmlMonorepoDir)/devtools/src/PhoenixmlDb.LanguageServer</_LspSrc>
     </PropertyGroup>
     <Exec
       Condition="Exists('$(_LspSrc)') And !Exists('$(_LspToolsDir)/phoenixml-lsp')"
-      Command="dotnet publish &quot;$(_LspSrc)&quot; -c Release -o &quot;$(_LspToolsDir)&quot;"
-      ContinueOnError="true" />
+      Command="dotnet publish &quot;$(_LspSrc)&quot; -c Release -o &quot;$(_LspToolsDir)&quot; $(LspPublishArgs)"
+      ContinueOnError="false" />
+    <Error
+      Condition="'$(RequireLspServer)' == 'true' And !Exists('$(_LspToolsDir)/phoenixml-lsp')"
+      Text="LSP server is required, but $(_LspToolsDir)/phoenixml-lsp was not published. Set PhoenixmlMonorepoDir and ensure dotnet publish succeeds." />
+  </Target>
+
+  <Target Name="CopyLspServerToPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <_LspPublishFiles Include="$(_LspToolsDir)/**/*" />
+    </ItemGroup>
+    <Error
+      Condition="'$(RequireLspServer)' == 'true' And !Exists('$(_LspToolsDir)/phoenixml-lsp')"
+      Text="Cannot publish Phoenixml.Editor without its LSP/DAP server." />
+    <Copy
+      Condition="'@(_LspPublishFiles)' != ''"
+      SourceFiles="@(_LspPublishFiles)"
+      DestinationFiles="@(_LspPublishFiles->'$(PublishDir)tools/%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true" />
   </Target>
 </Project>

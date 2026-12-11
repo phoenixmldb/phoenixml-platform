@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ['v*', 'editor-xml-v*']
+    tags: ['v*', 'editor-xml-v*', 'editor-v*']
   pull_request:
     branches: [main]
 
@@ -193,3 +193,47 @@ jobs:
               --source https://api.nuget.org/v3/index.json \
               --skip-duplicate
           done
+
+  publish-editor:
+    name: Publish editor archive
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/editor-v')
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: endpointsystems/phoenixml
+          path: phoenixml
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Publish self-contained editor and LSP/DAP server
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#editor-v}"
+          dotnet publish src/Phoenixml.Editor \
+            -c Release -f net10.0 -r linux-x64 --self-contained true \
+            -p:Version="$VERSION" \
+            -p:PublishSingleFile=true \
+            -p:RequireLspServer=true \
+            -p:PhoenixmlMonorepoDir="$GITHUB_WORKSPACE/phoenixml" \
+            -p:LspPublishArgs="-f net10.0 -r linux-x64 --self-contained true" \
+            -o ./release/phoenixml-editor
+          test -x ./release/phoenixml-editor/Phoenixml.Editor
+          test -x ./release/phoenixml-editor/tools/phoenixml-lsp
+          tar -C ./release -czf "phoenixml-editor-${VERSION}-linux-x64.tar.gz" phoenixml-editor
+
+      - name: Attach archive to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: phoenixml-editor-*-linux-x64.tar.gz

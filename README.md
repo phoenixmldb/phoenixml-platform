@@ -89,8 +89,33 @@ treeView.SetProvider(doc.TreeNodes);  // wire the tree view to the document
 
 ## Used by
 
-- **Phoenixml.Editor** (forthcoming) — XML/XSD authoring app.
+- **Phoenixml.Editor** — XML/XSD, XSLT and XQuery authoring app with LSP features and debugging.
 - **Phoenixml.Workbench** (forthcoming) — XSLT/XQuery authoring app.
+
+## Editor releases
+
+The editor ships from `editor-v*` tags. The release workflow publishes a self-contained
+Linux x64 archive containing both `Phoenixml.Editor` and `tools/phoenixml-lsp`.
+
+To prepare a release:
+
+1. Update `RELEASES.md` and merge the release branch.
+2. Tag the merge commit, for example `editor-v0.21.0`.
+3. Push the tag. GitHub Actions builds, verifies, and attaches
+   `phoenixml-editor-0.21.0-linux-x64.tar.gz` to the GitHub Release.
+
+Local equivalent:
+
+```bash
+dotnet publish src/Phoenixml.Editor \
+  -c Release -f net10.0 -r linux-x64 --self-contained true \
+  -p:Version=0.21.0 \
+  -p:PublishSingleFile=true \
+  -p:RequireLspServer=true \
+  -p:PhoenixmlMonorepoDir=/path/to/phoenixml \
+  -p:LspPublishArgs="-f net10.0 -r linux-x64 --self-contained true" \
+  -o ./release/phoenixml-editor
+```
 
 ## Contributing
 

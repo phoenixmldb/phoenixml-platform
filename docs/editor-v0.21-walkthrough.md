@@ -126,10 +126,6 @@ The LSP tests skip when the server isn't published into
 
 ## Known gaps
 
-- Cross-file definition now opens or switches to the target file and moves the
-  caret to the returned line and column. Rename now confirms and applies
-  cross-file edits: open documents remain dirty for normal undo/save, while
-  unopened files are updated atomically on disk.
 - XSLT breakpoints remain template-level. Stepping follows template-event depth, so a step can
 advance only to the next mapped `xsl:template`, not inside a template body.
 - Compare view cannot infer identity for modified subtrees that move: the subtree must still be
