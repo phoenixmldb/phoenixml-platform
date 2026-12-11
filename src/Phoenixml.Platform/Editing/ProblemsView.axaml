@@ -1,23 +1,24 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Phoenixml.Platform.Editing"
              x:Class="Phoenixml.Platform.Editing.ProblemsView">
     <ListBox Name="DiagnosticsHost"
              Background="{DynamicResource Phoenixml.Color.Surface.Base}"
              DoubleTapped="DiagnosticsHost_DoubleTapped">
         <ListBox.ItemTemplate>
-            <DataTemplate>
+            <DataTemplate DataType="{x:Type local:DiagnosticRow}">
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,2">
-                    <TextBlock Text="{Binding SeverityGlyph}"
-                               Foreground="{Binding SeverityBrush}"
+                    <TextBlock Text="{CompiledBinding SeverityGlyph}"
+                               Foreground="{CompiledBinding SeverityBrush}"
                                VerticalAlignment="Center"
                                FontSize="14"
                                Width="16" />
-                    <TextBlock Text="{Binding Code}"
+                    <TextBlock Text="{CompiledBinding Code}"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Phoenixml.Color.Content.Secondary}"
-                               IsVisible="{Binding HasCode}"
+                               IsVisible="{CompiledBinding HasCode}"
                                MinWidth="60" />
-                    <TextBlock Text="{Binding Message}"
+                    <TextBlock Text="{CompiledBinding Message}"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Phoenixml.Color.Content.Primary}"
                                TextWrapping="NoWrap" />

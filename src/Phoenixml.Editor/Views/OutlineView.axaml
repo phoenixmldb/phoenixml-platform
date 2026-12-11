@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lsp="clr-namespace:Phoenixml.Workbench.Lsp;assembly=Phoenixml.Workbench"
              x:Class="Phoenixml.Editor.Views.OutlineView">
     <Border Background="#1E1E1E" BorderBrush="#4A4A4F" BorderThickness="1,0,0,0">
         <DockPanel LastChildFill="True">
@@ -11,8 +12,8 @@
                      FontFamily="Cascadia Mono, Consolas, monospace"
                      FontSize="12">
                 <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Name}" Foreground="#D4D4D4" />
+                    <DataTemplate DataType="{x:Type lsp:LspDocumentSymbol}">
+                        <TextBlock Text="{CompiledBinding Name}" Foreground="#D4D4D4" />
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>

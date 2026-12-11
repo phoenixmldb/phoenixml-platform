@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Phoenixml.Workbench.Settings;
 
 /// <summary>
@@ -31,3 +33,6 @@ public sealed class EditorSettings
     /// <summary>Tree view font size in points; 0 uses the theme default.</summary>
     public double TreeFontSize { get; init; }
 }
+
+[JsonSerializable(typeof(EditorSettings))]
+internal sealed partial class WorkbenchJsonContext : JsonSerializerContext;

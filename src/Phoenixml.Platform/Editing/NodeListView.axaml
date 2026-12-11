@@ -10,12 +10,12 @@
         <ListBox.ItemTemplate>
             <DataTemplate DataType="{x:Type local:NodeRowViewModel}">
                 <Border Name="RowBorder"
-                        Background="{Binding MatchHighlightBrush}"
+                        Background="{CompiledBinding MatchHighlightBrush}"
                         Padding="0"
-                        BorderThickness="{Binding DropIndicatorThickness}"
+                        BorderThickness="{CompiledBinding DropIndicatorThickness}"
                         BorderBrush="#1E90FF"
-                        Opacity="{Binding RowOpacity}"
-                        ToolTip.Tip="{Binding Documentation}"
+                        Opacity="{CompiledBinding RowOpacity}"
+                        ToolTip.Tip="{CompiledBinding Documentation}"
                         ToolTip.ShowDelay="600"
                         DragDrop.AllowDrop="True">
                 <Grid ColumnDefinitions="360,1,*">
@@ -23,20 +23,16 @@
                         <ContextMenu Opening="RowContextMenu_Opening">
                             <MenuItem Name="InsertChildElementItem"
                                       Header="Insert Child Element"
-                                      Click="InsertChildElement_Click"
-                                      Tag="{Binding}" />
+                                      Click="InsertChildElement_Click" />
                             <MenuItem Name="InsertAttributeItem"
                                       Header="Insert Attribute"
-                                      Click="InsertAttribute_Click"
-                                      Tag="{Binding}" />
+                                      Click="InsertAttribute_Click" />
                             <Separator />
                             <MenuItem Header="Delete"
-                                      Click="Delete_Click"
-                                      Tag="{Binding}" />
+                                      Click="Delete_Click" />
                             <Separator />
                             <MenuItem Header="Copy XPath"
-                                      Click="CopyXPath_Click"
-                                      Tag="{Binding}" />
+                                      Click="CopyXPath_Click" />
                         </ContextMenu>
                     </Grid.ContextMenu>
                     <!-- Name column: diagnostic glyph + indent spacer + chevron toggle + label (TextBlock/TextBox) -->
@@ -44,31 +40,30 @@
                         <!-- Diagnostic overlay: ✕ (error) or ⚠ (warning) in a fixed 16-dip slot.
                              Empty string + Transparent brush when the row has no diagnostic,
                              so the slot is reserved but invisible on clean rows. -->
-                        <TextBlock Text="{Binding DiagnosticGlyph}"
-                                   Foreground="{Binding DiagnosticGlyphBrush}"
+                        <TextBlock Text="{CompiledBinding DiagnosticGlyph}"
+                                   Foreground="{CompiledBinding DiagnosticGlyphBrush}"
                                    Width="16"
                                    VerticalAlignment="Center"
                                    FontWeight="Bold"
                                    Margin="0,0,4,0" />
-                        <Border Width="{Binding IndentWidth}" />
+                        <Border Width="{CompiledBinding IndentWidth}" />
                         <Button Width="16" Height="16"
                                 Padding="0"
                                 Margin="0,0,4,0"
                                 Background="Transparent"
                                 BorderThickness="0"
-                                IsVisible="{Binding HasChildren}"
-                                Content="{Binding ChevronGlyph}"
+                                IsVisible="{CompiledBinding HasChildren}"
+                                Content="{CompiledBinding ChevronGlyph}"
                                 Foreground="{DynamicResource Phoenixml.Color.Content.Secondary}"
-                                Click="Chevron_Click"
-                                Tag="{Binding}" />
-                        <Border Width="20" IsVisible="{Binding !HasChildren}" />
+                                Click="Chevron_Click" />
+                        <Border Width="20" IsVisible="{CompiledBinding !HasChildren}" />
                         <Grid>
-                            <TextBlock Text="{Binding Label}"
-                                       IsVisible="{Binding !IsEditing}"
-                                       Foreground="{Binding LabelBrush}"
+                            <TextBlock Text="{CompiledBinding Label}"
+                                       IsVisible="{CompiledBinding !IsEditing}"
+                                       Foreground="{CompiledBinding LabelBrush}"
                                        VerticalAlignment="Center" />
-                            <TextBox Text="{Binding EditingText, Mode=TwoWay}"
-                                     IsVisible="{Binding IsEditing}"
+                            <TextBox Text="{CompiledBinding EditingText, Mode=TwoWay}"
+                                     IsVisible="{CompiledBinding IsEditing}"
                                      KeyDown="EditingBox_KeyDown"
                                      LostFocus="EditingBox_LostFocus"
                                      MinWidth="120"
@@ -83,8 +78,8 @@
                          TextBlock enters value-editing mode. Independent from name-column edit (F2) so both
                          gestures stay discoverable. -->
                     <Grid Grid.Column="2">
-                        <TextBlock Text="{Binding Value}"
-                                   IsVisible="{Binding !IsValueEditing}"
+                        <TextBlock Text="{CompiledBinding Value}"
+                                   IsVisible="{CompiledBinding !IsValueEditing}"
                                    Background="Transparent"
                                    Foreground="{DynamicResource Phoenixml.Color.Content.Primary}"
                                    HorizontalAlignment="Stretch"
@@ -92,10 +87,9 @@
                                    Padding="8,0,0,0"
                                    TextAlignment="Left"
                                    TextTrimming="CharacterEllipsis"
-                                   Tapped="ValueDisplay_Tapped"
-                                   Tag="{Binding}" />
-                        <TextBox Text="{Binding EditingValue, Mode=TwoWay}"
-                                 IsVisible="{Binding IsValueEditing}"
+                                   Tapped="ValueDisplay_Tapped" />
+                        <TextBox Text="{CompiledBinding EditingValue, Mode=TwoWay}"
+                                 IsVisible="{CompiledBinding IsValueEditing}"
                                  KeyDown="ValueBox_KeyDown"
                                  LostFocus="ValueBox_LostFocus"
                                  Margin="8,0,0,0"

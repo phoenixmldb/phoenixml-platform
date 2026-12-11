@@ -816,7 +816,7 @@ public sealed partial class NodeListView : UserControl
 
     private void Chevron_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is NodeRowViewModel row)
+        if (sender is Button { DataContext: NodeRowViewModel row })
         {
             _expansionState[row.Node.Id] = !row.IsExpanded;
             Rebuild();
@@ -851,25 +851,25 @@ public sealed partial class NodeListView : UserControl
 
     private void InsertChildElement_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem mi && mi.Tag is NodeRowViewModel row)
+        if (sender is MenuItem { DataContext: NodeRowViewModel row })
             NodeInsertChildElementRequested?.Invoke(row.Node);
     }
 
     private void InsertAttribute_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem mi && mi.Tag is NodeRowViewModel row)
+        if (sender is MenuItem { DataContext: NodeRowViewModel row })
             NodeInsertAttributeRequested?.Invoke(row.Node);
     }
 
     private void Delete_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem mi && mi.Tag is NodeRowViewModel row)
+        if (sender is MenuItem { DataContext: NodeRowViewModel row })
             NodeDeleteRequested?.Invoke(row.Node);
     }
 
     private void CopyXPath_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem mi && mi.Tag is NodeRowViewModel row)
+        if (sender is MenuItem { DataContext: NodeRowViewModel row })
             NodeCopyXPathRequested?.Invoke(row.Node);
     }
 
@@ -987,7 +987,7 @@ public sealed partial class NodeListView : UserControl
 
     private void ValueDisplay_Tapped(object? sender, Avalonia.Input.TappedEventArgs e)
     {
-        if (sender is TextBlock tb && tb.Tag is NodeRowViewModel row)
+        if (sender is TextBlock { DataContext: NodeRowViewModel row })
         {
             // Initialize the edit field with the current value so the user edits in place,
             // not a blank field. Mirror the F2 name-edit pattern.

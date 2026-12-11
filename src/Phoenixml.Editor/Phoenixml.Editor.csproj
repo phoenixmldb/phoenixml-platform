@@ -41,6 +41,14 @@
       <_Parameter1>Phoenixml.Editor.Tests</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <TrimmerRootDescriptor Include="$(MSBuildThisFileDirectory)AotRoots.xml" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+    <!-- The engine intentionally reflects over preserved XML/Ast object graphs and System.Xml
+         schema implementation types. AotRoots.xml retains exactly those members for AOT. -->
+    <NoWarn>$(NoWarn);IL2026;IL2070;IL2072;IL2075;IL2080;IL2104;IL3050;IL3053</NoWarn>
+  </PropertyGroup>
 
   <!--
     Publishes the unified PhoenixmlDb language server (XSLT + XQuery) into $(OutputPath)tools/

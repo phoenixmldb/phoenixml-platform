@@ -1,5 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Phoenixml.Platform.Hosting;
 
@@ -39,17 +41,34 @@ public sealed class SettingsService
     /// </summary>
     /// <typeparam name="T">The settings type.</typeparam>
     /// <param name="path">The file path to read.</param>
+    /// <param name="jsonTypeInfo">Source-generated serialization metadata for the settings type.</param>
     /// <param name="ct">Cancellation token.</param>
-    public static async ValueTask<T?> LoadAsync<T>(string path, CancellationToken ct) where T : class
+    public static async ValueTask<T?> LoadAsync<T>(
+        string path,
+        JsonTypeInfo<T> jsonTypeInfo,
+        CancellationToken ct) where T : class
     {
         ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
         if (!File.Exists(path)) return null;
         var stream = File.OpenRead(path);
         await using (stream.ConfigureAwait(false))
         {
-            return await JsonSerializer.DeserializeAsync<T>(stream, cancellationToken: ct).ConfigureAwait(false);
+            return await JsonSerializer.DeserializeAsync(stream, jsonTypeInfo, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Loads a settings object using reflection-based JSON metadata.</summary>
+    /// <remarks>
+    /// Prefer the overload accepting <see cref="JsonTypeInfo{T}"/> for trimmed and Native AOT
+    /// applications.
+    /// </remarks>
+    [RequiresDynamicCode("JSON serialization and deserialization might require code that cannot be statically analyzed.")]
+    [RequiresUnreferencedCode("JSON serialization and deserialization might require members that cannot be statically analyzed.")]
+#pragma warning disable CA2263 // The generic GetTypeInfo<T> overload only exists on .NET 11.
+    public static ValueTask<T?> LoadAsync<T>(string path, CancellationToken ct) where T : class =>
+        LoadAsync(path, (JsonTypeInfo<T>)JsonSerializerOptions.Default.GetTypeInfo(typeof(T)), ct);
+#pragma warning restore CA2263
 
     /// <summary>
     /// Serialises <paramref name="value"/> and saves it to <paramref name="path"/> atomically.
@@ -59,19 +78,37 @@ public sealed class SettingsService
     /// <typeparam name="T">The settings type.</typeparam>
     /// <param name="path">The destination file path.</param>
     /// <param name="value">The value to serialise.</param>
+    /// <param name="jsonTypeInfo">Source-generated serialization metadata for the value.</param>
     /// <param name="ct">Cancellation token.</param>
-    public static async ValueTask SaveAsync<T>(string path, T value, CancellationToken ct) where T : class
+    public static async ValueTask SaveAsync<T>(
+        string path,
+        T value,
+        JsonTypeInfo<T> jsonTypeInfo,
+        CancellationToken ct) where T : class
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
         var tempPath = path + ".tmp";
         var stream = File.Create(tempPath);
         await using (stream.ConfigureAwait(false))
         {
-            await JsonSerializer.SerializeAsync(stream, value, cancellationToken: ct).ConfigureAwait(false);
+            await JsonSerializer.SerializeAsync(stream, value, jsonTypeInfo, ct).ConfigureAwait(false);
         }
         File.Move(tempPath, path, overwrite: true);
     }
+
+    /// <summary>Saves a settings object using reflection-based JSON metadata.</summary>
+    /// <remarks>
+    /// Prefer the overload accepting <see cref="JsonTypeInfo{T}"/> for trimmed and Native AOT
+    /// applications.
+    /// </remarks>
+    [RequiresDynamicCode("JSON serialization and deserialization might require code that cannot be statically analyzed.")]
+    [RequiresUnreferencedCode("JSON serialization and deserialization might require members that cannot be statically analyzed.")]
+#pragma warning disable CA2263 // The generic GetTypeInfo<T> overload only exists on .NET 11.
+    public static ValueTask SaveAsync<T>(string path, T value, CancellationToken ct) where T : class =>
+        SaveAsync(path, value, (JsonTypeInfo<T>)JsonSerializerOptions.Default.GetTypeInfo(typeof(T)), ct);
+#pragma warning restore CA2263
 
     /// <summary>Returns the platform-canonical root directory for Phoenixml settings.</summary>
     public static string GetPlatformSettingsRoot()

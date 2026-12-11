@@ -28,7 +28,8 @@ public sealed partial class StatusBar : UserControl
 
         var ordered = segments
             .OrderBy(s => s.Order)
-            .Select(s => s.DynamicTextFactory?.Invoke(services) ?? s.Label)
+            .Select(s => new StatusBarDisplaySegment(
+                s.DynamicTextFactory?.Invoke(services) ?? s.Label))
             .ToList();
 
         var host = this.FindControl<ItemsControl>("SegmentsHost");
@@ -36,3 +37,5 @@ public sealed partial class StatusBar : UserControl
             host.ItemsSource = ordered;
     }
 }
+
+internal sealed record StatusBarDisplaySegment(string Text);

@@ -117,7 +117,7 @@ public sealed class LspSession : IAsyncDisposable
             for (int i = 0; i < list.Items.Length; i++) labels[i] = list.Items[i].Label;
             return labels;
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return Array.Empty<string>(); }
+        catch (LspRemoteRpcException) { return Array.Empty<string>(); }
     }
 
     /// <summary>Requests hover text at the given position. Null when no info.</summary>
@@ -130,7 +130,7 @@ public sealed class LspSession : IAsyncDisposable
             var hover = await _client.RequestHoverAsync(uri, line, character).ConfigureAwait(false);
             return hover?.Contents;
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return null; }
+        catch (LspRemoteRpcException) { return null; }
     }
 
     /// <summary>Requests the document's top-level symbols (Plan 28).</summary>
@@ -143,7 +143,7 @@ public sealed class LspSession : IAsyncDisposable
             var symbols = await _client.RequestDocumentSymbolsAsync(uri).ConfigureAwait(false);
             return symbols ?? Array.Empty<LspDocumentSymbol>();
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return Array.Empty<LspDocumentSymbol>(); }
+        catch (LspRemoteRpcException) { return Array.Empty<LspDocumentSymbol>(); }
     }
 
     /// <summary>Requests signature help at the given position (Plan 28).</summary>
@@ -155,7 +155,7 @@ public sealed class LspSession : IAsyncDisposable
         {
             return await _client.RequestSignatureHelpAsync(uri, line, character).ConfigureAwait(false);
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return null; }
+        catch (LspRemoteRpcException) { return null; }
     }
 
     /// <summary>Requests the definition location at the given position (Plan 28).</summary>
@@ -167,7 +167,7 @@ public sealed class LspSession : IAsyncDisposable
         {
             return await _client.RequestDefinitionAsync(uri, line, character).ConfigureAwait(false);
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return null; }
+        catch (LspRemoteRpcException) { return null; }
     }
 
     /// <summary>Requests all references for the symbol at the given position (Plan 29).</summary>
@@ -180,7 +180,7 @@ public sealed class LspSession : IAsyncDisposable
             var refs = await _client.RequestReferencesAsync(uri, line, character).ConfigureAwait(false);
             return refs ?? Array.Empty<LspLocation>();
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return Array.Empty<LspLocation>(); }
+        catch (LspRemoteRpcException) { return Array.Empty<LspLocation>(); }
     }
 
     /// <summary>Requests the edits that rename the symbol at the given position; null when there is nothing to rename.</summary>
@@ -192,7 +192,7 @@ public sealed class LspSession : IAsyncDisposable
         {
             return await _client.RequestRenameAsync(uri, line, character, newName).ConfigureAwait(false);
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return null; }
+        catch (LspRemoteRpcException) { return null; }
     }
 
     /// <summary>Requests the code actions that carry an edit for a range; empty when there are none.</summary>
@@ -204,7 +204,7 @@ public sealed class LspSession : IAsyncDisposable
             var actions = await _client.RequestCodeActionsAsync(DocumentUri, range).ConfigureAwait(false);
             return actions?.Where(a => a.Edit?.Changes is { Count: > 0 }).ToArray() ?? [];
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return []; }
+        catch (LspRemoteRpcException) { return []; }
     }
 
     /// <summary>Requests the document's semantic tokens; empty when the server offers none.</summary>
@@ -216,7 +216,7 @@ public sealed class LspSession : IAsyncDisposable
             var data = await _client.RequestSemanticTokensAsync(DocumentUri).ConfigureAwait(false);
             return data is null ? [] : LspSemanticTokens.Decode(data, _legend);
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return []; }
+        catch (LspRemoteRpcException) { return []; }
     }
 
     /// <summary>Requests the edits that format the document; empty when it is already formatted or unsupported.</summary>
@@ -227,7 +227,7 @@ public sealed class LspSession : IAsyncDisposable
         {
             return await _client.RequestFormattingAsync(DocumentUri, tabSize, insertSpaces).ConfigureAwait(false) ?? [];
         }
-        catch (StreamJsonRpc.RemoteRpcException) { return []; }
+        catch (LspRemoteRpcException) { return []; }
     }
 
     /// <summary>The URI the server knows this document by.</summary>

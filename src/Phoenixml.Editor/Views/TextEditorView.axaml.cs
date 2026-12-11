@@ -55,6 +55,9 @@ public sealed partial class TextEditorView : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         var editor = this.FindControl<TextEditor>("Editor")!;
+        this.FindControl<Popup>("CompletionPopup")!.PlacementTarget = editor;
+        this.FindControl<Popup>("HoverPopup")!.PlacementTarget = editor;
+        this.FindControl<Popup>("SignatureHelpPopup")!.PlacementTarget = editor;
         editor.AddHandler(KeyDownEvent, OnEditorKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         editor.TextArea.Caret.PositionChanged += OnCaretMoved;
         _breakpointMargin.ToggleRequested += async (_, line) =>

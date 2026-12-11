@@ -10,20 +10,20 @@
         <TreeView.Styles>
             <!-- Bind TreeViewItem.IsExpanded to the view-model's IsExpanded so we can
                  auto-expand the root level (and persist user expansion state across refreshes). -->
-            <Style Selector="TreeViewItem">
-                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Style Selector="TreeViewItem" x:DataType="local:TreeNodeViewModel">
+                <Setter Property="IsExpanded" Value="{CompiledBinding IsExpanded, Mode=TwoWay}" />
             </Style>
         </TreeView.Styles>
         <TreeView.ItemTemplate>
             <TreeDataTemplate DataType="{x:Type local:TreeNodeViewModel}"
-                              ItemsSource="{Binding Children}">
+                              ItemsSource="{CompiledBinding Children}">
                 <Grid>
-                    <TextBlock Text="{Binding Label}"
-                               IsVisible="{Binding !IsEditing}"
+                    <TextBlock Text="{CompiledBinding Label}"
+                               IsVisible="{CompiledBinding !IsEditing}"
                                Foreground="{DynamicResource Phoenixml.Color.Content.Primary}"
                                VerticalAlignment="Center" />
-                    <TextBox Text="{Binding EditingText, Mode=TwoWay}"
-                             IsVisible="{Binding IsEditing}"
+                    <TextBox Text="{CompiledBinding EditingText, Mode=TwoWay}"
+                             IsVisible="{CompiledBinding IsEditing}"
                              KeyDown="EditingBox_KeyDown"
                              LostFocus="EditingBox_LostFocus"
                              MinWidth="120"

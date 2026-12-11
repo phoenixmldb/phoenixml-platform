@@ -1,0 +1,13 @@
+<linker>
+  <assembly fullname="PhoenixmlDb.XQuery">
+    <type fullname="PhoenixmlDb.XQuery.Ast.*" preserve="all" />
+  </assembly>
+  <assembly fullname="PhoenixmlDb.Xslt">
+    <type fullname="PhoenixmlDb.Xslt.Ast.*" preserve="all" />
+  </assembly>
+  <assembly fullname="System.Private.Xml">
+    <type fullname="System.Xml.XmlValidatingReaderImpl" preserve="properties" />
+    <type fullname="System.Xml.Schema.*" preserve="all" />
+    <type fullname="System.SR" preserve="properties" />
+  </assembly>
+</linker>

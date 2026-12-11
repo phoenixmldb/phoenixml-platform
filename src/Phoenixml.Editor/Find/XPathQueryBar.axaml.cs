@@ -41,6 +41,8 @@ public sealed partial class XPathQueryBar : UserControl
         var completionList = this.FindControl<ListBox>("CompletionList")!;
         var signaturePopup = this.FindControl<Popup>("SignaturePopup")!;
         var signatureText = this.FindControl<TextBlock>("SignatureText")!;
+        popup.PlacementTarget = queryBox;
+        signaturePopup.PlacementTarget = queryBox;
 
         queryBox.TextChanged += (_, _) =>
         {

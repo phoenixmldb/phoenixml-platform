@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Phoenixml.Platform.Hosting;
 
@@ -69,7 +70,7 @@ public sealed class SingleInstanceCoordinator : IAsyncDisposable
             // Try to connect to an existing server. If this succeeds, we are the second instance.
             using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out);
             await client.ConnectAsync(200, ct).ConfigureAwait(false);
-            var json = JsonSerializer.Serialize(argv);
+            var json = JsonSerializer.Serialize(argv, HostingJsonContext.Default.StringArray);
             var bytes = Encoding.UTF8.GetBytes(json);
             await client.WriteAsync(bytes, ct).ConfigureAwait(false);
             return false;
@@ -102,7 +103,7 @@ public sealed class SingleInstanceCoordinator : IAsyncDisposable
                     await server.WaitForConnectionAsync(token).ConfigureAwait(false);
                     using var reader = new StreamReader(server, Encoding.UTF8);
                     var json = await reader.ReadToEndAsync(token).ConfigureAwait(false);
-                    var args = JsonSerializer.Deserialize<string[]>(json) ?? [];
+                    var args = JsonSerializer.Deserialize(json, HostingJsonContext.Default.StringArray) ?? [];
                     SecondInstanceLaunched?.Invoke(args);
                 }
                 catch (OperationCanceledException)
@@ -129,7 +130,7 @@ public sealed class SingleInstanceCoordinator : IAsyncDisposable
             // Try to connect to an existing server.
             using var client = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             await client.ConnectAsync(new UnixDomainSocketEndPoint(socketPath), ct).ConfigureAwait(false);
-            var json = JsonSerializer.Serialize(argv);
+            var json = JsonSerializer.Serialize(argv, HostingJsonContext.Default.StringArray);
             var bytes = Encoding.UTF8.GetBytes(json);
             await client.SendAsync(bytes, SocketFlags.None, ct).ConfigureAwait(false);
             return false;
@@ -176,7 +177,7 @@ public sealed class SingleInstanceCoordinator : IAsyncDisposable
                         var buf = new byte[4096];
                         var received = await conn.ReceiveAsync(buf, SocketFlags.None, token).ConfigureAwait(false);
                         var json = Encoding.UTF8.GetString(buf, 0, received);
-                        var args = JsonSerializer.Deserialize<string[]>(json) ?? [];
+                        var args = JsonSerializer.Deserialize(json, HostingJsonContext.Default.StringArray) ?? [];
                         SecondInstanceLaunched?.Invoke(args);
                     }
                     catch (OperationCanceledException)
@@ -191,6 +192,7 @@ public sealed class SingleInstanceCoordinator : IAsyncDisposable
 #pragma warning restore CA1031
                 }
             }
+
 #pragma warning disable CA1031 // Intentional: listener setup failure is non-fatal; app already launched
             catch (Exception)
             {
@@ -227,4 +229,8 @@ public sealed class SingleInstanceCoordinator : IAsyncDisposable
             _listenerCts.Dispose();
         }
     }
+
 }
+
+[JsonSerializable(typeof(string[]))]
+internal sealed partial class HostingJsonContext : JsonSerializerContext;

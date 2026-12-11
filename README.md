@@ -94,9 +94,12 @@ treeView.SetProvider(doc.TreeNodes);  // wire the tree view to the document
 
 ## Editor releases
 
-The editor ships from `editor-v*` tags. The release workflow publishes a self-contained
-Linux x64 archive, an AppImage, and a Windows EXE installer. Every artifact contains both
-`Phoenixml.Editor` and the platform-specific `tools/phoenixml-lsp` executable.
+The editor ships from `editor-v*` tags. The release workflow publishes Native AOT
+Linux x64 and Windows x64 editor executables, packaged as a Linux archive, AppImage, and
+Windows EXE installer. Every artifact also contains the platform-specific
+`tools/phoenixml-lsp` executable as a self-contained managed sidecar. The sidecar stays managed
+because its extension system loads user assemblies at runtime, which Native AOT cannot support.
+Installing .NET is not required for either executable.
 
 To prepare a release:
 
@@ -117,7 +120,8 @@ Local equivalent:
 dotnet publish src/Phoenixml.Editor \
   -c Release -f net10.0 -r linux-x64 --self-contained true \
   -p:Version=0.21.0 \
-  -p:PublishSingleFile=true \
+  -p:PublishAot=true \
+  -p:StripSymbols=true \
   -p:RequireLspServer=true \
   -p:PhoenixmlMonorepoDir=/path/to/phoenixml \
   -p:LspPublishArgs="-f net10.0 -r linux-x64 --self-contained true" \

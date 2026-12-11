@@ -9,8 +9,6 @@
          would force lossy round-trips and break LSP serialisation.
          CA1819: LSP records expose arrays directly because they mirror JSON-RPC payloads;
          ReadOnlyCollection wrappers would break STJ source-gen and the wire format.
-         CA2000: StreamJsonRpc owns the lifetimes of the formatter/handler it's handed;
-         disposing them ourselves would tear down the live JSON-RPC connection.
          CA1001: workbench services own disposable fields but themselves live for the
          workbench session — disposal is implicit at process exit. Matches Editor's stance.
          CA1002: workbench JSON-serialised settings expose List&lt;T&gt; properties because
@@ -18,9 +16,6 @@
          would break round-tripping without buying real encapsulation. -->
     <NoWarn>$(NoWarn);CA2007;CA1054;CA1056;CA1819;CA2000;CA1001;CA1002</NoWarn>
   </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="StreamJsonRpc" />
-  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Phoenixml.Platform/Phoenixml.Platform.csproj" />
     <ProjectReference Include="../Phoenixml.Platform.Editor.Xml/Phoenixml.Platform.Editor.Xml.csproj" />

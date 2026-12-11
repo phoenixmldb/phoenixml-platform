@@ -85,6 +85,18 @@ jobs:
       - name: Test
         run: dotnet test -c Release --no-build --logger "trx;LogFileName=test-results.trx" --results-directory ./TestResults
 
+      - name: Verify Native AOT editor
+        run: |
+          dotnet publish src/Phoenixml.Editor \
+            -c Release -f net10.0 -r linux-x64 --self-contained true \
+            -p:PublishAot=true \
+            -p:StripSymbols=true \
+            -p:DebugType=None \
+            -p:DebugSymbols=false \
+            -o ./artifacts/aot-smoke
+          test -x ./artifacts/aot-smoke/Phoenixml.Editor
+          ! readelf -d ./artifacts/aot-smoke/Phoenixml.Editor | grep -q 'libcoreclr\|libhostfxr\|libhostpolicy'
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -194,13 +206,11 @@ jobs:
               --skip-duplicate
           done
 
-  publish-editor:
-    name: Publish editor archive
+  publish-editor-linux:
+    name: Publish native Linux editor
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/editor-v')
     needs: [build]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -226,13 +236,19 @@ jobs:
           dotnet publish src/Phoenixml.Editor \
             -c Release -f net10.0 -r linux-x64 --self-contained true \
             -p:Version="$VERSION" \
-            -p:PublishSingleFile=true \
+            -p:PublishAot=true \
+            -p:StripSymbols=true \
+            -p:DebugType=None \
+            -p:DebugSymbols=false \
             -p:RequireLspServer=true \
             -p:PhoenixmlMonorepoDir="$GITHUB_WORKSPACE/phoenixml" \
-            -p:LspPublishArgs="-f net10.0 -r linux-x64 --self-contained true" \
+            -p:LspPublishArgs="-f net10.0 -r linux-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false" \
             -o ./release/phoenixml-editor
           test -x ./release/phoenixml-editor/Phoenixml.Editor
           test -x ./release/phoenixml-editor/tools/phoenixml-lsp
+          file ./release/phoenixml-editor/Phoenixml.Editor | grep -q 'ELF.*executable'
+          ! readelf -d ./release/phoenixml-editor/Phoenixml.Editor | grep -q 'libcoreclr\\|libhostfxr\\|libhostpolicy'
+          find ./release/phoenixml-editor -type f \( -name '*.dbg' -o -name '*.pdb' -o -name '*.xml' \) -delete
           tar -C ./release -czf "phoenixml-editor-${VERSION}-linux-x64.tar.gz" phoenixml-editor
 
           dotnet tool run dotnetpackager -- appimage from-directory \
@@ -245,59 +261,134 @@ jobs:
             --wm-class Phoenixml.Editor \
             --icon ./src/Phoenixml.Editor/Assets/phoenixml-editor.png
 
+      - name: Generate Linux checksums
+        run: |
+          sha256sum \
+            phoenixml-editor-*-linux-x64.tar.gz \
+            PhoenixmlEditor-*.AppImage \
+            > SHA256SUMS-linux
+
+      - name: Upload Linux editor artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-linux
+          path: |
+            phoenixml-editor-*-linux-x64.tar.gz
+            PhoenixmlEditor-*.AppImage
+            SHA256SUMS-linux
+
+  publish-editor-windows:
+    name: Publish native Windows editor
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/editor-v')
+    needs: [build]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: endpointsystems/phoenixml
+          path: phoenixml
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Restore release tools
+        run: dotnet tool restore
+
       - name: Publish and package Windows installer
+        shell: pwsh
         env:
           TAG: ${{ github.ref_name }}
           WIN_CERT_PFX_BASE64: ${{ secrets.WIN_CERT_PFX_BASE64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
         run: |
-          VERSION="${TAG#editor-v}"
-          dotnet publish src/Phoenixml.Editor \
-            -c Release -f net10.0 -r win-x64 --self-contained true \
-            -p:Version="$VERSION" \
-            -p:RequireLspServer=true \
-            -p:PhoenixmlMonorepoDir="$GITHUB_WORKSPACE/phoenixml" \
-            -p:LspPublishArgs="-f net10.0 -r win-x64 --self-contained true" \
+          $Version = $env:TAG -replace '^editor-v', ''
+          dotnet publish src/Phoenixml.Editor `
+            -c Release -f net10.0 -r win-x64 --self-contained true `
+            -p:Version="$Version" `
+            -p:PublishAot=true `
+            -p:StripSymbols=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            -p:RequireLspServer=true `
+            -p:PhoenixmlMonorepoDir="$env:GITHUB_WORKSPACE/phoenixml" `
+            -p:LspPublishArgs="-f net10.0 -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false" `
             -o ./release/windows
-          test -f ./release/windows/Phoenixml.Editor.exe
-          test -f ./release/windows/tools/phoenixml-lsp.exe
+          if ($LASTEXITCODE -ne 0) { throw "Native AOT publish failed." }
+          if (!(Test-Path ./release/windows/Phoenixml.Editor.exe)) { throw "Missing native editor executable." }
+          if (!(Test-Path ./release/windows/tools/phoenixml-lsp.exe)) { throw "Missing LSP sidecar." }
+          Get-ChildItem ./release/windows -Recurse -File |
+            Where-Object { $_.Extension -in '.dbg', '.pdb', '.xml' } |
+            Remove-Item
 
-          SIGNING_ARGS=()
-          if [[ -n "$WIN_CERT_PFX_BASE64" && -n "$WIN_CERT_PASSWORD" ]]; then
-            echo "$WIN_CERT_PFX_BASE64" | base64 --decode > ./signing-cert.pfx
-            trap 'rm -f ./signing-cert.pfx' EXIT
-            SIGNING_ARGS=(--pfx ./signing-cert.pfx --pfx-password "$WIN_CERT_PASSWORD")
-          else
-            echo "::warning::No Authenticode certificate configured; publishing an unsigned Windows installer."
-          fi
+          $SigningArgs = @()
+          if ($env:WIN_CERT_PFX_BASE64 -and $env:WIN_CERT_PASSWORD) {
+            [IO.File]::WriteAllBytes(
+              (Join-Path $PWD 'signing-cert.pfx'),
+              [Convert]::FromBase64String($env:WIN_CERT_PFX_BASE64))
+            $SigningArgs = @(
+              '--pfx', './signing-cert.pfx',
+              '--pfx-password', $env:WIN_CERT_PASSWORD)
+          } else {
+            Write-Warning 'No Authenticode certificate configured; publishing an unsigned Windows installer.'
+          }
 
-          dotnet tool run dotnetpackager -- exe from-directory \
-            --directory ./release/windows \
-            --output "PhoenixmlEditor-${VERSION}-x64-Setup.exe" \
-            --arch x64 \
-            --application-name "Phoenixml Editor" \
-            --appId dev.phoenixml.editor \
-            --version "$VERSION" \
-            --vendor "Endpoint Systems" \
-            --executable-name Phoenixml.Editor.exe \
-            --summary "XML, XSLT and XQuery authoring app" \
-            --setup-logo ./src/Phoenixml.Editor/Assets/phoenixml-editor.png \
-            "${SIGNING_ARGS[@]}"
+          dotnet tool run dotnetpackager -- exe from-directory `
+            --directory ./release/windows `
+            --output "PhoenixmlEditor-$Version-x64-Setup.exe" `
+            --arch x64 `
+            --application-name "Phoenixml Editor" `
+            --appId dev.phoenixml.editor `
+            --version "$Version" `
+            --vendor "Endpoint Systems" `
+            --executable-name Phoenixml.Editor.exe `
+            --summary "XML, XSLT and XQuery authoring app" `
+            --setup-logo ./src/Phoenixml.Editor/Assets/phoenixml-editor.png `
+            @SigningArgs
+          if ($LASTEXITCODE -ne 0) { throw "Windows installer packaging failed." }
+          Remove-Item ./signing-cert.pfx -ErrorAction SilentlyContinue
 
-      - name: Generate checksums
+          $Installer = "PhoenixmlEditor-$Version-x64-Setup.exe"
+          $Hash = (Get-FileHash $Installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$Hash  $(Split-Path $Installer -Leaf)" | Set-Content SHA256SUMS-windows -NoNewline
+
+      - name: Upload Windows editor artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-windows
+          path: |
+            PhoenixmlEditor-*-Setup.exe
+            SHA256SUMS-windows
+
+  publish-editor:
+    name: Publish editor release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/editor-v')
+    needs: [publish-editor-linux, publish-editor-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download editor artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: editor-*
+          path: ./release
+          merge-multiple: true
+
+      - name: Combine checksums
         run: |
-          sha256sum \
-            phoenixml-editor-*-linux-x64.tar.gz \
-            PhoenixmlEditor-*.AppImage \
-            PhoenixmlEditor-*-Setup.exe \
-            > SHA256SUMS
+          cat ./release/SHA256SUMS-linux ./release/SHA256SUMS-windows > ./release/SHA256SUMS
 
       - name: Attach archive to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            phoenixml-editor-*-linux-x64.tar.gz
-            PhoenixmlEditor-*.AppImage
-            PhoenixmlEditor-*-Setup.exe
-            SHA256SUMS
+            ./release/phoenixml-editor-*-linux-x64.tar.gz
+            ./release/PhoenixmlEditor-*.AppImage
+            ./release/PhoenixmlEditor-*-Setup.exe
+            ./release/SHA256SUMS

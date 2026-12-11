@@ -114,7 +114,7 @@ public sealed class XsltDebugAdapter : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(lines);
         var points = new JsonArray();
-        foreach (var line in lines) points.Add(new JsonObject { ["line"] = line });
+        foreach (var line in lines) points.Add((JsonNode)new JsonObject { ["line"] = line });
         await _client.RequestAsync("setBreakpoints", new JsonObject
         {
             ["source"] = new JsonObject { ["path"] = _sourceFile },

@@ -11,7 +11,8 @@ The first release-oriented Phoenixml editor build.
 - Breakpoints, semantic step-in/step-over/step-out, scalar variable editing, paused expression evaluation, and debugger output controls.
 - XSLT formatting plus conservative XQuery formatting.
 - Published against PhoenixmlDb Core 2.8.1, XQuery 3.3.0, and XSLT 3.3.0.
-- Linux tarball and AppImage artifacts, plus a locally installable Windows EXE installer.
+- Native AOT editor in Linux tarball and AppImage artifacts, plus a locally installable Windows EXE installer.
+- Self-contained managed LSP/DAP sidecar in every package; extension assemblies keep it from Native AOT.
 
 Known limits:
 

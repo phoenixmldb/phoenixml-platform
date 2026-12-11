@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Phoenixml.Platform.Shell"
              x:Class="Phoenixml.Platform.Shell.StatusBar">
     <Border Background="#007ACC" Height="28">
         <ItemsControl Name="SegmentsHost" Margin="0">
@@ -9,9 +10,9 @@
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate DataType="{x:Type local:StatusBarDisplaySegment}">
                     <Border BorderThickness="0,0,1,0" BorderBrush="#005FA0" Padding="8,0">
-                        <TextBlock Text="{Binding}" Foreground="White" FontSize="12"
+                        <TextBlock Text="{CompiledBinding Text}" Foreground="White" FontSize="12"
                                    VerticalAlignment="Center" />
                     </Border>
                 </DataTemplate>

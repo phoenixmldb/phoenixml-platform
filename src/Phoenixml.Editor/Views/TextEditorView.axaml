@@ -10,7 +10,6 @@
                        Background="#1E1E1E"
                        Foreground="#D4D4D4" />
         <Popup Name="CompletionPopup"
-               PlacementTarget="{Binding ElementName=Editor}"
                Placement="AnchorAndGravity"
                PlacementAnchor="TopLeft"
                PlacementGravity="BottomRight"
@@ -23,7 +22,6 @@
             </Border>
         </Popup>
         <Popup Name="HoverPopup"
-               PlacementTarget="{Binding ElementName=Editor}"
                Placement="AnchorAndGravity"
                PlacementAnchor="TopLeft"
                PlacementGravity="BottomRight"
@@ -37,7 +35,6 @@
             </Border>
         </Popup>
         <Popup Name="SignatureHelpPopup"
-               PlacementTarget="{Binding ElementName=Editor}"
                Placement="AnchorAndGravity"
                PlacementAnchor="TopLeft"
                PlacementGravity="BottomRight"

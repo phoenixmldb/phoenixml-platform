@@ -13,7 +13,6 @@
                          PlaceholderText="//book[year='1978']"
                          FontFamily="Cascadia Mono, Consolas, monospace" />
                 <Popup Name="CompletionPopup"
-                       PlacementTarget="{Binding ElementName=QueryBox}"
                        Placement="BottomEdgeAlignedLeft"
                        IsLightDismissEnabled="True">
                     <Border Background="#252526" BorderBrush="#4A4A4F" BorderThickness="1" Padding="4">
@@ -24,7 +23,6 @@
                     </Border>
                 </Popup>
                 <Popup Name="SignaturePopup"
-                       PlacementTarget="{Binding ElementName=QueryBox}"
                        Placement="TopEdgeAlignedLeft"
                        IsHitTestVisible="False">
                     <Border Background="#252526" BorderBrush="#4A4A4F" BorderThickness="1" Padding="6,2">

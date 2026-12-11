@@ -54,7 +54,10 @@ public sealed class EditorSettingsStore
     {
         try
         {
-            var loaded = await SettingsService.LoadAsync<EditorSettings>(_settingsPath, ct)
+            var loaded = await SettingsService.LoadAsync(
+                    _settingsPath,
+                    WorkbenchJsonContext.Default.EditorSettings,
+                    ct)
                 .ConfigureAwait(false);
             if (loaded is not null)
                 _settings = loaded;
@@ -221,7 +224,11 @@ public sealed class EditorSettingsStore
             if (dir is not null)
                 Directory.CreateDirectory(dir);
 
-            await SettingsService.SaveAsync(_settingsPath, _settings, CancellationToken.None)
+            await SettingsService.SaveAsync(
+                    _settingsPath,
+                    _settings,
+                    WorkbenchJsonContext.Default.EditorSettings,
+                    CancellationToken.None)
                 .ConfigureAwait(false);
         }
         catch (IOException) { }
