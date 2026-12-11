@@ -23,15 +23,19 @@ public class EditorWindowSmokeTests
         var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
         await File.WriteAllTextAsync(path, xml, TestContext.Current.CancellationToken).ConfigureAwait(true);
         var editor = new EditorMainWindow();
+        // Initial validation rebuilds the tree; wait for it before interacting with inline editors.
+        var validated = false;
+        editor.Validation.DiagnosticsChanged += _ => validated = true;
         editor.Window.Show();
         editor.OpenFileOnLaunch(path);
-        for (var i = 0; i < 300 && editor.State.ActiveDocument is null; i++)
+        for (var i = 0; i < 300 && (editor.State.ActiveDocument is null || !validated); i++)
         {
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(20, TestContext.Current.CancellationToken).ConfigureAwait(true);
         }
 
         Dispatcher.UIThread.RunJobs();
+        Assert.True(validated, "initial validation should complete before interacting with the document");
         return (editor, path);
     }
 
