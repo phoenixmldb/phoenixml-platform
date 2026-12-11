@@ -57,12 +57,12 @@
       <_LspSrc>$(PhoenixmlMonorepoDir)/devtools/src/PhoenixmlDb.LanguageServer</_LspSrc>
     </PropertyGroup>
     <Exec
-      Condition="Exists('$(_LspSrc)') And !Exists('$(_LspToolsDir)/phoenixml-lsp')"
+      Condition="Exists('$(_LspSrc)') And !Exists('$(_LspToolsDir)/phoenixml-lsp') And !Exists('$(_LspToolsDir)/phoenixml-lsp.exe')"
       Command="dotnet publish &quot;$(_LspSrc)&quot; -c Release -o &quot;$(_LspToolsDir)&quot; $(LspPublishArgs)"
       ContinueOnError="false" />
     <Error
-      Condition="'$(RequireLspServer)' == 'true' And !Exists('$(_LspToolsDir)/phoenixml-lsp')"
-      Text="LSP server is required, but $(_LspToolsDir)/phoenixml-lsp was not published. Set PhoenixmlMonorepoDir and ensure dotnet publish succeeds." />
+      Condition="'$(RequireLspServer)' == 'true' And !Exists('$(_LspToolsDir)/phoenixml-lsp') And !Exists('$(_LspToolsDir)/phoenixml-lsp.exe')"
+      Text="LSP server is required, but $(_LspToolsDir)/phoenixml-lsp or .exe was not published. Set PhoenixmlMonorepoDir and ensure dotnet publish succeeds." />
   </Target>
 
   <Target Name="CopyLspServerToPublish" AfterTargets="Publish">
@@ -70,7 +70,7 @@
       <_LspPublishFiles Include="$(_LspToolsDir)/**/*" />
     </ItemGroup>
     <Error
-      Condition="'$(RequireLspServer)' == 'true' And !Exists('$(_LspToolsDir)/phoenixml-lsp')"
+      Condition="'$(RequireLspServer)' == 'true' And !Exists('$(_LspToolsDir)/phoenixml-lsp') And !Exists('$(_LspToolsDir)/phoenixml-lsp.exe')"
       Text="Cannot publish Phoenixml.Editor without its LSP/DAP server." />
     <Copy
       Condition="'@(_LspPublishFiles)' != ''"
