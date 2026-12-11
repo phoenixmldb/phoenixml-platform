@@ -1,0 +1,20 @@
+<catalog lastUpdated="2026-12-10">
+  <book id="bk101" category="Technology">
+    <title>Designing Reactive Interfaces</title>
+    <author>Maya Chen</author>
+    <price currency="USD">39.95</price>
+    <available>true</available>
+  </book>
+  <book id="bk102" category="Fiction">
+    <title>The Glass Orchard</title>
+    <author>Elias North</author>
+    <price currency="USD">18.50</price>
+    <available>false</available>
+  </book>
+  <book id="bk103" category="Technology">
+    <title>Query Systems in Practice</title>
+    <author>Samira Patel</author>
+    <price currency="USD">44.00</price>
+    <available>true</available>
+  </book>
+</catalog>
