@@ -13,6 +13,9 @@ public interface IFileDialog
     /// <summary>Show an open-file picker and return the chosen local path, or <c>null</c> if cancelled.</summary>
     Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter> filters, CancellationToken ct);
 
+    /// <summary>Show an open-folder picker and return the chosen local path, or <c>null</c>.</summary>
+    Task<string?> OpenFolderAsync(string title, CancellationToken ct);
+
     /// <summary>Show a save-as picker and return the chosen local path, or <c>null</c> if cancelled.</summary>
     Task<string?> SaveFileAsync(
         string title,

@@ -82,6 +82,9 @@ public class EditorWindowSmokeTests
 
         public Task<string?> SaveFileAsync(string title, string defaultExtension, IReadOnlyList<FileFilter> filters, CancellationToken ct)
             => Task.FromResult<string?>(null);
+
+        public Task<string?> OpenFolderAsync(string title, CancellationToken ct)
+            => Task.FromResult(path);
     }
 
     [AvaloniaFact]

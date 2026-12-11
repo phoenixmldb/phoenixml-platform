@@ -62,6 +62,16 @@ internal sealed class AvaloniaFileDialog : IFileDialog
         return file?.TryGetLocalPath();
     }
 
+    public async Task<string?> OpenFolderAsync(string title, CancellationToken ct)
+    {
+        var topLevel = _topLevelProvider();
+        if (topLevel is null) return null;
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions { Title = title, AllowMultiple = false })
+            .ConfigureAwait(true);
+        return folders is { Count: > 0 } ? folders[0].TryGetLocalPath() : null;
+    }
+
     private static FilePickerFileType[] MapFilters(IReadOnlyList<FileFilter> filters) =>
         filters.Select(f => new FilePickerFileType(f.Label) { Patterns = f.Patterns.ToList() }).ToArray();
 }
