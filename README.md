@@ -95,14 +95,21 @@ treeView.SetProvider(doc.TreeNodes);  // wire the tree view to the document
 ## Editor releases
 
 The editor ships from `editor-v*` tags. The release workflow publishes a self-contained
-Linux x64 archive containing both `Phoenixml.Editor` and `tools/phoenixml-lsp`.
+Linux x64 archive, an AppImage, and a Windows EXE installer. Every artifact contains both
+`Phoenixml.Editor` and the platform-specific `tools/phoenixml-lsp` executable.
 
 To prepare a release:
 
 1. Update `RELEASES.md` and merge the release branch.
 2. Tag the merge commit, for example `editor-v0.21.0`.
 3. Push the tag. GitHub Actions builds, verifies, and attaches
-   `phoenixml-editor-0.21.0-linux-x64.tar.gz` to the GitHub Release.
+   `phoenixml-editor-0.21.0-linux-x64.tar.gz`,
+   `PhoenixmlEditor-0.21.0-x86_64.AppImage`,
+   `PhoenixmlEditor-0.21.0-x64-Setup.exe`, and `SHA256SUMS`.
+
+The Windows installer is locally installable and creates an uninstaller. It is Authenticode-signed
+when `WIN_CERT_PFX_BASE64` and `WIN_CERT_PASSWORD` are configured in GitHub Actions; without those
+secrets the release remains usable but Windows SmartScreen may warn about an unsigned publisher.
 
 Local equivalent:
 
