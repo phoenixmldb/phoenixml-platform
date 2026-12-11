@@ -36,7 +36,7 @@ internal static class TransformMenu
     {
         ArgumentNullException.ThrowIfNull(window);
 
-        var run = new MenuItem { Header = "_Run XSLT..." };
+        var run = new MenuItem { Header = "_Run XSLT/XQuery..." };
         run.Click += async (_, _) => await RunAsync(window, reuseLastStylesheet: false);
 
         var again = new MenuItem
@@ -116,7 +116,38 @@ internal static class TransformMenu
         Uri? sourceUri;
         string label;
 
-        if (active is TextDocument { Kind: DocumentKind.Xslt } xsl)
+        if (active is TextDocument { Kind: DocumentKind.XQuery } xq)
+        {
+            var input = await Views.XQueryInputDialog.ShowAsync(window.Window, window.FileDialog);
+            if (input is null) return;
+            window.NotifyAction("Running XQuery...");
+            var xqueryResult = await Task.Run(() => Transform.XQueryExecutionService.RunAsync(
+                xq.Text,
+                input.Path,
+                input.Kind == Views.XQueryInputKind.Directory,
+                xq.Source,
+                CancellationToken.None)).ConfigureAwait(true);
+            if (!xqueryResult.Success)
+            {
+                window.State.OpenDocument(TextDocument.CreateUnsaved(
+                    "xquery-errors.txt", DocumentKind.Unknown, xqueryResult.Error ?? "XQuery failed"));
+                window.NotifyAction("XQuery failed — details opened in a new tab");
+                return;
+            }
+            var resultLabel = input.Kind == Views.XQueryInputKind.Directory
+                ? Path.GetFileName(Path.TrimEndingDirectorySeparator(input.Path))
+                : Path.GetFileNameWithoutExtension(input.Path);
+            var resultKind = xqueryResult.Output.TrimStart().StartsWith('<')
+                ? DocumentKind.Xml
+                : DocumentKind.Unknown;
+            window.State.OpenDocument(TextDocument.CreateUnsaved(
+                $"{resultLabel}-xquery-result" + (resultKind == DocumentKind.Xml ? ".xml" : ".txt"),
+                resultKind,
+                xqueryResult.Output));
+            window.NotifyAction($"XQuery complete — {xqueryResult.InputCount} input document{(xqueryResult.InputCount == 1 ? "" : "s")}");
+            return;
+        }
+        else if (active is TextDocument { Kind: DocumentKind.Xslt } xsl)
         {
             var sourcePath = await window.FileDialog.OpenFileAsync("Choose the XML to transform", s_xmlFilters, CancellationToken.None);
             if (sourcePath is null) return;

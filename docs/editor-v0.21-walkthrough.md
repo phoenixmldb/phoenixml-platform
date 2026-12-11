@@ -126,6 +126,10 @@ The LSP tests skip when the server isn't published into
 
 ## Known gaps
 
+- XQuery execution accepts either one XML context document or a directory of XML files.
+  Directories populate the default `collection()` recursively; the first XML document is the
+  context item and is also bound as `$input`.
+
 - XSLT breakpoints remain template-level. Stepping follows template-event depth, so a step can
 advance only to the next mapped `xsl:template`, not inside a template body.
 - Compare view cannot infer identity for modified subtrees that move: the subtree must still be

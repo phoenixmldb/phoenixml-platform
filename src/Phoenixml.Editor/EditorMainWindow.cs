@@ -130,11 +130,21 @@ public sealed class EditorMainWindow : IFindHost, IXPathQueryHost
             return;
         }
 
-        var input = await FileDialog.OpenFileAsync(
-            "Choose the XML input for debugging",
-            [new Phoenixml.Workbench.IO.FileFilter("XML files", ["*.xml", "*.xsd", "*.xhtml"]), new Phoenixml.Workbench.IO.FileFilter("All files", ["*.*"])],
-            CancellationToken.None);
-        if (input is null) return;
+        string? input;
+        if (document.Kind == DocumentKind.XQuery)
+        {
+            var choice = await Views.XQueryInputDialog.ShowAsync(_window, FileDialog).ConfigureAwait(true);
+            if (choice is null) return;
+            input = choice.Path;
+        }
+        else
+        {
+            input = await FileDialog.OpenFileAsync(
+                "Choose the XML input for debugging",
+                [new Phoenixml.Workbench.IO.FileFilter("XML files", ["*.xml", "*.xsd", "*.xhtml"]), new Phoenixml.Workbench.IO.FileFilter("All files", ["*.*"])],
+                CancellationToken.None);
+            if (input is null) return;
+        }
         var server = _lspRegistry.PathFor(document.Kind);
         if (server is null || !File.Exists(server))
         {
