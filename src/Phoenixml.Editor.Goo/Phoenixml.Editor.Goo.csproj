@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <RootNamespace>Phoenixml.Editor.Goo</RootNamespace>
+    <Description>Goo-based Phoenixml XML, XSLT, and XQuery editor.</Description>
+    <IsPackable>false</IsPackable>
+    <!-- The spike deliberately favors compositional view factories over analyzer-sized helpers. -->
+    <NoWarn>$(NoWarn);CA1822;CA1859</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Goo" />
+    <ProjectReference Include="../Phoenixml.Workbench/Phoenixml.Workbench.csproj" />
+  </ItemGroup>
+</Project>

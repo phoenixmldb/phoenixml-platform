@@ -29,6 +29,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Phoenixml.Platform/Phoenixml.Platform.csproj" />
+    <ProjectReference Include="../Phoenixml.Platform.Avalonia/Phoenixml.Platform.Avalonia.csproj" />
     <ProjectReference Include="../Phoenixml.Platform.Editor.Xml/Phoenixml.Platform.Editor.Xml.csproj" />
     <ProjectReference Include="../Phoenixml.Platform.Editor.Text/Phoenixml.Platform.Editor.Text.csproj" />
     <ProjectReference Include="../Phoenixml.Workbench/Phoenixml.Workbench.csproj" />

@@ -3,13 +3,9 @@ using Xunit;
 
 namespace Phoenixml.Platform.ArchTests;
 
-// Note: at v0.2 the library brought in Avalonia. The arch test that previously forbade
-// Avalonia references whole-library-wide is gone — the invariant it described was a
-// v0.1-only thing. Other arch tests stay: namespace layering still matters.
-//
-// AbstractionsHasNoUiDependencies (added in v0.2) keeps the contracts namespace UI-free
-// — that invariant IS permanent, because contracts are the natural seam if a future
-// pure-logic-vs-Avalonia split happens.
+// Phoenixml.Platform is the UI-independent dependency boundary. Avalonia-owned
+// controls live in Phoenixml.Platform.Avalonia so Goo and other shells can consume
+// the model, hosting, and Workbench layers without a UI framework dependency.
 public class NamespaceLayeringTests
 {
     private static readonly System.Reflection.Assembly PlatformAssembly =
@@ -75,6 +71,17 @@ public class NamespaceLayeringTests
         Assert.True(result.IsSuccessful,
             "Abstractions namespace must remain UI-free. Failures: " +
             string.Join(", ", result.FailingTypeNames ?? Array.Empty<string>()));
+    }
+
+    [Fact]
+    public void PlatformAssemblyHasNoAvaloniaReference()
+    {
+        var references = PlatformAssembly.GetReferencedAssemblies()
+            .Select(reference => reference.Name)
+            .ToArray();
+
+        Assert.DoesNotContain(references, name =>
+            name?.StartsWith("Avalonia", StringComparison.Ordinal) == true);
     }
 
     [Fact]

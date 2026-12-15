@@ -7,17 +7,22 @@ Foundation library for the [Phoenixml](https://phoenixml.dev) family of XML-awar
 The shared, vocabulary-agnostic substrate every Phoenixml app builds on:
 
 - **Document model** — `IDocument`, dirty tracking, command-based undo/redo with merge support, multi-document services.
-- **Editor primitives** — `TreeEditorView`, `TextEditorView`, `ProblemsView`, `BreadcrumbView`, `FindReplaceView`. Vocabulary-agnostic; vocabulary packages (e.g. `Phoenixml.Platform.Editor.Xml`) supply concrete `ITreeNodeProvider` implementations.
-- **Shell** — `MainWindow` with custom chrome, composable `StatusBar`, `SplitView` for two-pane layouts.
-- **Theming** — semantic color/spacing/typography tokens; Fluent Light/Dark + HighContrast.
+- **Shell-neutral tokens** — semantic color, spacing, typography, status, and chrome contracts.
 - **Hosting** — `PhoenixmlAppBuilder`, settings persistence, single-instance coordination, command registry.
 - **Account** (interfaces) — license, registration, update channel. Implementations consume the licensing API documented separately.
 - **Diagnostics** — structured logging + crash capture + rotating log file.
 - **Localization** — `IStringLocalizer` seam from day one; English-only ships in v1, expansion is demand-driven.
 
-## Why one package
+Avalonia-specific editor controls, shell chrome, and themes ship separately in
+`Phoenixml.Platform.Avalonia`. This keeps `Phoenixml.Platform` and
+`Phoenixml.Workbench` free of UI framework dependencies so applications may use
+Goo, Avalonia, or another shell.
 
-We deliberately ship the foundation as a single rolled-up NuGet rather than 8+ thin packages. Reasoning lives in the design spec §2.5: every foundation namespace is a transitive dependency of every other anyway, and we already manage plenty of NuGet artifacts in the family. Internal modularity is preserved at the namespace level and enforced via architecture tests.
+## Why two packages
+
+The shell-neutral foundation remains one package, while UI controls are isolated
+in one framework-specific package. This avoids multiplying core packages while
+preserving the licensing and dependency boundary required for alternate shells.
 
 ## Quick start
 
@@ -89,7 +94,10 @@ treeView.SetProvider(doc.TreeNodes);  // wire the tree view to the document
 
 ## Used by
 
-- **Phoenixml.Editor** — XML/XSD, XSLT and XQuery authoring app with LSP features and debugging.
+- **Phoenixml.Editor** — current Avalonia XML/XSD, XSLT and XQuery authoring app.
+- **Phoenixml.Editor.Goo** — Goo-based editor host under incremental migration. It
+  already uses the production Workbench commands and document models for
+  open/edit/save while diagnostics, structured XML editing, and debugging move over.
 - **Phoenixml.Workbench** (forthcoming) — XSLT/XQuery authoring app.
 
 ## Editor releases
