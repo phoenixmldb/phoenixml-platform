@@ -1,8 +1,8 @@
 namespace Phoenixml.Platform.Abstractions.Editing;
 
 /// <summary>
-/// Populated by the host when a right-click <see cref="Avalonia.Controls.ContextMenu"/> is
-/// about to open on an element row. When <see cref="ChildElementNames"/> or
+/// Populated by the host when a right-click context menu is about to open on an element row.
+/// When <see cref="ChildElementNames"/> or
 /// <see cref="AttributeNames"/> is non-empty, <c>NodeListView</c> builds a dynamic submenu
 /// of those choices for the corresponding Insert menu item. When empty, the existing
 /// single-click "Insert Child Element" / "Insert Attribute" gestures remain, firing the

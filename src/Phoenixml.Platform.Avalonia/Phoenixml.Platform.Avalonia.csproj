@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Phoenixml.Platform.Avalonia</RootNamespace>
+    <Description>Avalonia shell, reusable controls, and themes for the Phoenixml platform.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Phoenixml.Platform/Phoenixml.Platform.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Phoenixml.Platform.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Phoenixml.Platform/Editing/*.axaml.cs"
+             Link="Editing/%(Filename)%(Extension)" />
+    <Compile Include="../Phoenixml.Platform/Editing/NodeColorPalette.cs"
+             Link="Editing/NodeColorPalette.cs" />
+    <Compile Include="../Phoenixml.Platform/Shell/*.axaml.cs"
+             Link="Shell/%(Filename)%(Extension)" />
+    <Compile Include="../Phoenixml.Platform/Theming/ITheme.cs"
+             Link="Theming/ITheme.cs" />
+    <Compile Include="../Phoenixml.Platform/Theming/FluentDarkTheme.cs"
+             Link="Theming/FluentDarkTheme.cs" />
+    <Compile Include="../Phoenixml.Platform/Theming/FluentLightTheme.cs"
+             Link="Theming/FluentLightTheme.cs" />
+    <Compile Include="../Phoenixml.Platform/Theming/HighContrastTheme.cs"
+             Link="Theming/HighContrastTheme.cs" />
+    <AvaloniaResource Include="../Phoenixml.Platform/Editing/*.axaml"
+                      Link="Editing/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../Phoenixml.Platform/Shell/*.axaml"
+                      Link="Shell/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

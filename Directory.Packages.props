@@ -17,6 +17,8 @@
     <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.1" />
     <PackageVersion Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <!-- Native UI prototype. This is intentionally referenced only by the Goo spike. -->
+    <PackageVersion Include="Goo" Version="0.33.1" />
     <PackageVersion Include="StreamJsonRpc" Version="2.26.150" />
     <!-- Microsoft.Extensions (10.x major-version-aligned with net10.0) -->
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.0" />

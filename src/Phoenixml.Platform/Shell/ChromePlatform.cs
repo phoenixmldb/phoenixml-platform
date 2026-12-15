@@ -2,7 +2,7 @@ namespace Phoenixml.Platform.Shell;
 
 /// <summary>
 /// Platform-specific chrome configuration. Detected at runtime from the host OS
-/// and applied to <see cref="MainWindow"/>. The detection logic is informed by
+/// and applied to the host application's main window. The detection logic is informed by
 /// the spike findings in <c>docs/chrome-constraints.md</c>; if a platform's
 /// chrome turns out broken in the field, override via <see cref="Custom"/>.
 /// </summary>

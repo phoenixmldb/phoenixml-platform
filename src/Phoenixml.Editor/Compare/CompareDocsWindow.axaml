@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:editing="clr-namespace:Phoenixml.Platform.Editing;assembly=Phoenixml.Platform"
+        xmlns:editing="clr-namespace:Phoenixml.Platform.Editing;assembly=Phoenixml.Platform.Avalonia"
         x:Class="Phoenixml.Editor.Compare.CompareDocsWindow"
         Width="1100" Height="700"
         Title="Compare"
